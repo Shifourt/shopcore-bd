@@ -61,19 +61,20 @@ Each Django app owns its models and writes to its own tables exclusively through
 High-demand cosmetics drops and flash sales require strict protection against overselling and split-brain state:
 
 1. **Checkout Stock Reservation & Expiry:**
-   - Entering checkout (or clicking "Place Order") creates/refreshes `StockReservation` rows with `expires_at = now + reservation_ttl` (default 15 minutes, configurable per store).
-   - **Abandoned Checkout Release:** A Celery Beat task runs every minute to mark expired `ACTIVE` reservations as `EXPIRED`, decrement `reserved_qty` atomically, and append `RELEASE` `StockMovement` entries.
+   - Entering checkout (or clicking "Place Order") creates/refreshes `StockReservation` rows with `expires_at = now + reservation_ttl_minutes` (configurable `StoreSetting`, default `15` minutes).
+   - **Abandoned Checkout Release (Idempotent & Worker-Safe):** A Celery Beat task runs every minute inside `transaction.atomic()`, selecting expired `ACTIVE` reservations via `SELECT ... FOR UPDATE SKIP LOCKED` and guarding transitions with a conditional `ACTIVE -> EXPIRED` status check. Matching `StockLevel` and `InventoryBatch` rows are locked in deterministic UUID order before decrementing `reserved_qty` and writing `RELEASE` `StockMovement` rows, guaranteeing zero double-release under overlapping workers.
 2. **Flash-Sale Row Locking & Deadlock Prevention:**
    - All stock reservation, deduction, and release operations execute inside `transaction.atomic()`.
    - Variants (and `InventoryBatch` rows for FEFO SKUs) are locked with `SELECT ... FOR UPDATE` in deterministic ascending UUID order so concurrent checkouts cannot deadlock or oversell.
    - Optional Redis per-variant semaphore/rate-limit protects the database during extreme flash-sale bursts, while PostgreSQL remains the sole source of truth for Available-to-Promise (`ATP = on_hand - reserved - quarantined`).
 3. **FEFO Picking & Expiry Guard:**
-   - Before reserving or allocating batch-tracked cosmetics, eligible `InventoryBatch` rows are filtered to exclude `EXPIRED`, `QUARANTINED`, and batches inside the store's minimum sellable shelf-life cutoff, then ordered by `expiry_date ASC, received_at ASC`.
+   - Before reserving or allocating batch-tracked cosmetics, eligible `InventoryBatch` rows are filtered to `status IN ('ACTIVE', 'NEAR_EXPIRY')`, `(on_hand_qty - reserved_qty - quarantined_qty) > 0`, and `expiry_date > today + min_sellable_shelf_life_days` (explicitly excluding `EXPIRED`, `QUARANTINED`, and cutoff batches), ordered by `expiry_date ASC, received_at ASC` (`NULLS LAST`).
+   - Application-layer filtering is backed by PostgreSQL partial/composite FEFO indexes and `CHECK` constraints (`on_hand_qty >= reserved_qty + quarantined_qty`, non-negative quantities).
 4. **Atomic Order / Payment / Stock Transitions:**
    - Order placement, COD confirmation, online payment capture, cancellation, and item-level refunds run inside `transaction.atomic()` with explicit state-transition validators:
      - **COD Order Placement:** `StockReservation` converts to `COMMITTED` + `StockMovement(DEDUCT)` + `Order(CONFIRMED / PENDING_PAYMENT)` in one DB transaction.
      - **Online Payment Order Placement:** `Order(PENDING_PAYMENT)` holds `StockReservation(ACTIVE)` until payment succeeds; if payment fails/cancels or reservation expires, stock is released and order transitions to `CANCELLED` / `PAYMENT_FAILED`.
-     - **Late Webhook After Expiry:** If a valid gateway webhook arrives after reservation expiry, the handler re-checks ATP inside a transaction: if stock is available, it atomically re-allocates and marks the order `PAID`; if sold out, it flags the order `PAID_OUT_OF_STOCK_REVIEW` and queues finance refund/support alert—never silently dropping paid funds or going negative on stock.
+     - **Late Webhook / Reconciliation Race After Expiry:** If the gateway reports `PAID` after reservation expiry, the handler re-checks ATP inside `transaction.atomic()`: if stock is available, it atomically re-allocates and marks the order `CONFIRMED` / `PAID`; if stock is unavailable, the order transitions to `PAID_OUT_OF_STOCK_REVIEW` (`payment_status = PAID`) with **no automatic stock allocation**, fires an immediate finance/admin alert, and requires an audited customer-contact / refund / backorder resolution (`AuditLog` + `OrderStatusHistory`).
 5. **Idempotency Keys:**
    - Checkout submission, payment initiation, refund execution, and webhook ingestion require or derive an `idempotency_key` stored in `IdempotencyRecord` with a request payload hash. Duplicate requests return the stored response or safely no-op.
 
@@ -84,14 +85,16 @@ Side effects (Meta CAPI, SMS/email, courier booking/sync, webhooks) never run in
 1. Domain services write an `OutboxEvent` row in the **same PostgreSQL transaction** as the business state change.
 2. After commit (via `transaction.on_commit` trigger plus periodic Celery Beat fallback sweeper), a Celery worker claims pending `OutboxEvent` rows using `SELECT ... FOR UPDATE SKIP LOCKED`.
 3. Workers dispatch events to downstream handlers with exponential backoff, jitter, and `DEAD_LETTER` alerting after max retries.
+4. **External HTTP Resilience (Payments, Couriers, SMS/Email, Meta CAPI):** All outbound provider calls enforce explicit connect/read timeouts, retries with exponential backoff and jitter on transient failures, HTTP `429` / `Retry-After` rate-limit handling, and circuit-breaker / `DEAD_LETTER` escalation during sustained downstream outages.
 
 ### Scheduled Celery Beat Jobs
-- **Abandoned reservation releaser** (every 1 min)
+- **Abandoned reservation releaser** (every 1 min, idempotent/lock-safe)
 - **Outbox fallback sweeper** (every 1 min)
-- **Near-expiry & expired batch scanner** (daily + on stock receipt): transitions expired/cutoff batches to `EXPIRED`/`QUARANTINED`, emits `ExpiryAlert` and `AuditLog`.
-- **Payment reconciliation job** (every 15–30 min): queries pending online `PaymentAttempt` records older than threshold against gateway `check-status` API.
+- **Near-expiry & expired batch scanner** (daily): transitions `ACTIVE -> NEAR_EXPIRY -> EXPIRED / QUARANTINED` against `near_expiry_warning_days` (default `90`) and `min_sellable_shelf_life_days` (default `14`), emits `ExpiryAlert`, `StockMovement`, and `AuditLog`.
+- **Payment reconciliation job** (every 15–30 min): queries pending online `PaymentAttempt` records older than `payment_reconciliation_timeout_minutes` (default `10`) against gateway `check-status` API.
 - **Courier tracking sync** (every 30–60 min): polls active non-terminal `Shipment` records via unified courier adapter.
 - **Notification retry & fallback dispatcher** (every 2 min): retries failed SMS/email deliveries and switches to fallback provider when configured.
+- **Meta catalog feed regenerator** (scheduled interval, configurable + manual admin refresh): updates cached catalog feed output.
 
 ## 6. Search, Media & Storage
 
@@ -105,4 +108,5 @@ Side effects (Meta CAPI, SMS/email, courier booking/sync, webhooks) never run in
 - **Masked Readbacks:** Admin APIs return only masked hints (e.g., `****7890`) and boolean `is_configured` flags—never plaintext secrets.
 - **Universal Secret Redaction:** A shared `redact_secrets()` filter runs on structured application logs, Celery exception traces, `PaymentWebhookEvent` payload storage, `NotificationMessage` error summaries, and `AuditLog` `before_state` / `after_state` diffs. Redacted keys include `password`, `secret`, `token`, `access_token`, `capi_token`, `store_passwd`, `api_key`, `signature`, `authorization`, `otp`, and `cookie`.
 - **Immutable Granular Audit Log:** `AuditLog` is append-only (application model forbids `update`/`delete`, and DB role in production omits `UPDATE`/`DELETE` on `audit_log`). Every price, stock, order, payment, refund, settings, RBAC, and secret-change event records `actor_id`, `actor_role`, `request_id`, `store_id`, timestamp, and redacted diff.
+- **Auth, Session & Password Policy:** Password complexity/validation, hashing, and JWT/session lifetimes are **not** locked to arbitrary numbers in Phase 0; Phase 1 implements them following current Django and OWASP guidance and keeps lifetimes configurable where sensible.
 - **Public Core vs. Private Operations Boundary:** All configuration secrets, `.env` files, private merchant SOPs, and production backups live outside the Git repository and are excluded via `.gitignore`.

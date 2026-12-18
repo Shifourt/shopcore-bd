@@ -9,8 +9,8 @@
 
 ## 2. Cross-Cutting API Conventions
 
-### 2.1 Headers
-- `Authorization: Bearer <token>` (customer or admin JWT; or HttpOnly session cookie where configured)
+### 2.1 Headers & Auth Policy
+- `Authorization: Bearer <token>` (customer or admin JWT; or HttpOnly session cookie where configured; token lifetimes and password validation follow current Django/OWASP guidance in Phase 1 and remain configurable)
 - `X-Guest-Token: <uuid>` (for anonymous cart / checkout continuity)
 - `Idempotency-Key: <uuid>` (required on `POST` checkout order placement, payment initiation, and refund execution)
 - `X-Request-Id: <uuid>` (returned on all responses for log/audit correlation)
@@ -51,7 +51,7 @@
 | `GET /api/v1/orders/{order_number}` | Order & tracking timeline | Includes item-level status, courier tracking events, and payment status. |
 | `POST /api/v1/orders/{order_number}/returns` | Request item-level return | Per-`order_item_id` qty, reason, `is_cosmetics_seal_intact`, evidence image upload keys. |
 | `POST /api/v1/auth/register` / `login` | Customer auth | Email or BD `+880` phone + OTP/password; triggers `CompleteRegistration` CAPI `event_id`. |
-| `GET /api/v1/feeds/meta-catalog.csv` | Meta catalog feed | Public (or signed token) feed with stable variant IDs, availability, BDT price/sale price, brand, category, image link. |
+| `GET /api/v1/feeds/meta-catalog.csv` | Meta catalog feed | Public (or signed token) cached/pre-generated feed with short TTL, stable variant IDs, availability, BDT price/sale price, brand, category, image link. |
 
 ## 4. Admin Back-Office Endpoints (RBAC-Protected)
 
@@ -65,7 +65,7 @@
 | **Returns & Refunds** | `GET /api/v1/admin/returns`, `POST /api/v1/admin/returns/{id}/review`, `POST /api/v1/admin/refunds` | Approve/reject per-item returns (opened-cosmetics policy check), set `restock_disposition`, execute item-level partial refund (`Idempotency-Key`). |
 | **Couriers** | `POST /api/v1/admin/orders/{id}/shipments`, `POST /api/v1/admin/shipments/{id}/sync-tracking` | Book consignment via unified BD courier interface; sync tracking status on demand. |
 | **Integrations & Settings** | `GET/PUT /api/v1/admin/integrations/{category}/{provider}`, `POST .../test-connection` | Configure Payment gateways, Couriers, SMS/Email primary+fallback, and Meta Pixel/CAPI. Secrets encrypted on write, returned **masked only**; writes `SETTINGS`/`SECRET` audit log. |
-| **Meta Test** | `POST /api/v1/admin/integrations/meta/test-event` | Sends server CAPI test event using configured `test_event_code`. |
+| **Meta Test & Feed Refresh** | `POST /api/v1/admin/integrations/meta/test-event`, `POST /api/v1/admin/integrations/meta/refresh-feed` | Sends server CAPI test event using `test_event_code`; manually triggers cached Meta catalog feed regeneration. |
 | **Notifications** | `GET /api/v1/admin/notifications`, `POST /api/v1/admin/notifications/{id}/retry` | View SMS/email delivery status, fallback provider usage, and trigger manual retry. |
 | **RBAC & Audit** | `CRUD /api/v1/admin/roles`, `GET /api/v1/admin/audit-logs` | Manage staff roles; query immutable secret-redacted audit logs by category, actor, target, and date range. |
 
@@ -73,4 +73,4 @@
 
 - `POST /api/v1/webhooks/payments/{provider}`: Server-to-server IPN/webhook receiver. Verifies gateway signature/validation API, records `PaymentWebhookEvent`, enforces idempotency, transitions `PaymentAttempt` + `Order` + `StockReservation` atomically.
 - `GET|POST /api/v1/payments/{provider}/callback/{outcome}` (`success` | `fail` | `cancel`): Browser return handler. Redirects user to Storefront `/checkout/result?order=...` where Storefront polls `GET /api/v1/orders/{order_number}/payment-status`. **Never marks an order `PAID` from browser callback parameters alone.**
-- `POST /api/v1/webhooks/couriers/{provider}`: Optional courier status push receiver, verified with shared secret/HMAC and mapped via `CourierAdapter.parse_webhook()`.
+- `POST /api/v1/webhooks/couriers/{provider}`: Optional courier status push receiver. Verifies authenticity per provider's supported mechanism (HMAC, shared secret, OAuth/bearer token, or IP allowlist), stores webhook secrets encrypted, enforces replay/idempotency deduplication, logs secret-redacted raw payloads, and maps status via `CourierAdapter.parse_webhook()`.
