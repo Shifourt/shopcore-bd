@@ -1,0 +1,59 @@
+# Secrets & Environment (Public Core vs Private Operations)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+secrets/
+private/
+ops/private/
+*.dump
+*.sql
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+*.sqlite3
+staticfiles/
+media/
+
+# Node / Next.js / React / Playwright
+node_modules/
+.next/
+out/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Logs & Temp
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
