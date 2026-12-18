@@ -90,7 +90,7 @@ Side effects (Meta CAPI, SMS/email, courier booking/sync, webhooks) never run in
 ### Scheduled Celery Beat Jobs
 - **Abandoned reservation releaser** (every 1 min, idempotent/lock-safe)
 - **Outbox fallback sweeper** (every 1 min)
-- **Near-expiry & expired batch scanner** (daily): transitions `ACTIVE -> NEAR_EXPIRY -> EXPIRED / QUARANTINED` against `near_expiry_warning_days` (default `90`) and `min_sellable_shelf_life_days` (default `14`), emits `ExpiryAlert`, `StockMovement`, and `AuditLog`.
+- **Near-expiry & expired batch scanner** (daily, `Asia/Dhaka` date): transitions `ACTIVE -> NEAR_EXPIRY` at `near_expiry_warning_days` (default `90`), transitions `ACTIVE/NEAR_EXPIRY -> QUARANTINED` (`quarantine_reason = MIN_SHELF_LIFE`) when `today < expiry_date <= today + min_sellable_shelf_life_days` (default `14`), and transitions to `EXPIRED` (`quarantine_reason = EXPIRED`) **only when `expiry_date <= today`** for quarantine/disposal; emits `ExpiryAlert`, `StockMovement`, and `AuditLog`.
 - **Payment reconciliation job** (every 15–30 min): queries pending online `PaymentAttempt` records older than `payment_reconciliation_timeout_minutes` (default `10`) against gateway `check-status` API.
 - **Courier tracking sync** (every 30–60 min): polls active non-terminal `Shipment` records via unified courier adapter.
 - **Notification retry & fallback dispatcher** (every 2 min): retries failed SMS/email deliveries and switches to fallback provider when configured.
