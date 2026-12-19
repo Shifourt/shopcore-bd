@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 from core.models import Store, StoreSetting
 from catalog.models import Brand, Category, Product, ProductImage, ProductVariant
 from inventory.models import InventoryBatch
+from orders.models import Coupon, ShippingZone
 
 
 class Command(BaseCommand):
@@ -29,4 +30,7 @@ class Command(BaseCommand):
             for sku, vname, opts, price, compare, qty, expiry_days in variants:
                 variant, _ = ProductVariant.objects.update_or_create(product=product, sku=sku, defaults={'name': vname, 'options': opts, 'price_paisa': price, 'compare_at_price_paisa': compare, 'is_active': True})
                 InventoryBatch.objects.update_or_create(variant=variant, batch_code='DEMO-001', defaults={'quantity_on_hand': qty, 'quantity_reserved': 0, 'expiry_date': date.today() + timedelta(days=expiry_days) if expiry_days else None, 'status': 'ACTIVE', 'quarantine_reason': ''})
+        ShippingZone.objects.update_or_create(store=store, name='Inside Dhaka', defaults={'districts': ['Dhaka'], 'charge_paisa': 6000, 'free_above_paisa': 200000, 'is_active': True})
+        ShippingZone.objects.update_or_create(store=store, name='Outside Dhaka', defaults={'districts': [], 'charge_paisa': 12000, 'free_above_paisa': 300000, 'is_active': True})
+        Coupon.objects.update_or_create(store=store, code='WELCOME10', defaults={'kind': 'PERCENT', 'value': 10, 'max_discount_paisa': 30000, 'is_active': True})
         self.stdout.write(self.style.SUCCESS(f'Seeded {Product.objects.filter(store=store).count()} demo products'))
