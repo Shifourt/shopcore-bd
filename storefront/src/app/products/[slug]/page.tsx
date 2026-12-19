@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { getProduct, taka, type Product } from '@/lib/catalog';
+import { addToCart } from '@/lib/cart';
 
 function ProductDetail() {
   const slug = String(useParams().slug || '');
@@ -31,7 +32,7 @@ function ProductDetail() {
           <div className="flex justify-between"><dt className="text-stone-500">Return</dt><dd className="font-medium">{product.is_returnable ? 'Returnable' : 'Opened item not returnable'}</dd></div>
           {v && <div className="flex justify-between"><dt className="text-stone-500">SKU</dt><dd className="font-medium">{v.sku}</dd></div>}
         </dl>
-        <button className="mt-8 w-full rounded-full bg-stone-900 py-4 font-semibold text-white">Add to cart — Phase 3</button>
+        {v && <button onClick={() => { addToCart({ variant_id: v.id, product_name: product.name, variant_name: v.name, sku: v.sku, price_paisa: v.price_paisa, image_url: product.images[0]?.image_url || '' }); window.location.href = '/cart'; }} className="mt-8 w-full rounded-full bg-stone-900 py-4 font-semibold text-white">Add to cart</button>}
         <p className="mt-3 text-center text-sm text-stone-500">Cash on delivery · bKash · Nagad · Nationwide courier</p>
       </section>
     </main>
