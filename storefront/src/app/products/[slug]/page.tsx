@@ -14,7 +14,7 @@ function ProductDetail() {
   if (!product) return <main className="p-10">Loading…</main>;
   const v = product.variants[selected];
   return (
-    <main className="mx-auto grid max-w-6xl gap-10 px-6 py-10 md:grid-cols-2">
+    <main className="mx-auto grid text-stone-900 max-w-6xl gap-10 px-6 py-10 md:grid-cols-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={product.images[0]?.image_url} alt={product.name} className="aspect-[4/5] w-full rounded-3xl object-cover" />
       <section>
@@ -24,7 +24,7 @@ function ProductDetail() {
         <p className="mt-4 text-stone-600">{product.description}</p>
         {v && <p className="mt-6 text-3xl font-bold">{taka(v.price_paisa)} {v.compare_at_price_paisa && <span className="text-lg font-normal text-stone-400 line-through">{taka(v.compare_at_price_paisa)}</span>}</p>}
         <div className="mt-6 flex flex-wrap gap-2">
-          {product.variants.map((item, i) => <button key={item.id} onClick={() => setSelected(i)} className={`rounded-full border px-4 py-2 ${i === selected ? 'border-rose-600 bg-rose-600 text-white' : 'bg-white'}`}>{item.name || item.sku}</button>)}
+          {product.variants.map((item, i) => <button key={item.id} onClick={() => setSelected(i)} className={`rounded-full border px-4 py-2 text-stone-900 ${i === selected ? 'border-rose-600 bg-rose-600 text-white' : 'bg-white'}`}>{item.name || item.sku}</button>)}
         </div>
         <dl className="mt-8 space-y-2 rounded-3xl bg-stone-100 p-5 text-sm">
           {Object.entries(product.attributes).map(([k, val]) => <div key={k} className="flex justify-between gap-4"><dt className="capitalize text-stone-500">{k.replaceAll('_', ' ')}</dt><dd className="text-right font-medium">{val}</dd></div>)}

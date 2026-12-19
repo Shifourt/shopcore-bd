@@ -24,7 +24,7 @@ export default function ProductGrid() {
         {products.map((p) => {
           const v = p.variants[0];
           return (
-            <Link key={p.id} href={`/products/${p.slug}`} className="group overflow-hidden rounded-3xl border bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+            <Link key={p.id} href={`/products/${p.slug}`} className="group overflow-hidden rounded-3xl border bg-white text-stone-900 shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.images[0]?.image_url} alt={p.images[0]?.alt_text || p.name} className="aspect-[4/5] w-full object-cover" />
               <div className="p-5">
