@@ -1,3 +1,4 @@
+import ProductGrid from '@/components/ProductGrid';
 import { Suspense } from 'react';
 import { getApiHealth } from '@/lib/api';
 
@@ -28,6 +29,7 @@ export default function Home() {
           </div>
         ))}
       </section>
+      <ProductGrid />
       <footer className="mt-auto border-t pt-6 text-sm text-neutral-500">Cash on delivery · bKash · Nagad · Nationwide courier</footer>
     </main>
   );

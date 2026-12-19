@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from core.views import health_check
 
@@ -7,6 +7,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     # Health Check
+    path('api/v1/', include('catalog.urls')),
     path('api/v1/health/', health_check, name='health_check'),
 
     # OpenAPI Schema and Docs
