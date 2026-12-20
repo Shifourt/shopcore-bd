@@ -23,7 +23,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     # Third-party apps
-    'rest_framework',
+    'rest_framework','rest_framework.authtoken',
     'corsheaders',
     'drf_spectacular',
 
@@ -163,3 +163,12 @@ SPECTACULAR_SETTINGS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*globals().get('CORS_ALLOWED_ORIGINS', []), 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173']))
+REST_FRAMEWORK={**globals().get('REST_FRAMEWORK',{}),'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.TokenAuthentication','rest_framework.authentication.SessionAuthentication']}
+
+# Production hardening (active when DEBUG is off)
+SECURE_SSL_REDIRECT=not DEBUG
+SESSION_COOKIE_SECURE=not DEBUG
+CSRF_COOKIE_SECURE=not DEBUG
+SECURE_HSTS_SECONDS=31536000 if not DEBUG else 0
+SECURE_CONTENT_TYPE_NOSNIFF=True
+X_FRAME_OPTIONS='DENY'
