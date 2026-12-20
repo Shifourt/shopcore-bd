@@ -8,6 +8,7 @@ class CheckoutItemSerializer(serializers.Serializer):
 
 
 class CheckoutSerializer(serializers.Serializer):
+    payment_method = serializers.ChoiceField(choices=['COD','ONLINE'], default='COD')
     customer_name = serializers.CharField(max_length=160)
     customer_phone = serializers.CharField(max_length=30)
     customer_email = serializers.EmailField(required=False, allow_blank=True, default='')

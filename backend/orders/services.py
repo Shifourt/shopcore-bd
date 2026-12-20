@@ -62,7 +62,7 @@ def create_cod_order(data):
         number = 'SC-' + secrets.token_hex(3).upper()
         if not Order.objects.filter(store=store, order_number=number).exists():
             break
-    order = Order.objects.create(store=store, order_number=number, customer_name=data['customer_name'], customer_phone=data['customer_phone'], customer_email=data.get('customer_email', ''), district=data['district'], address=data['address'], note=data.get('note', ''), subtotal_paisa=subtotal, discount_paisa=discount, shipping_paisa=shipping, total_paisa=subtotal - discount + shipping, coupon_code=coupon.code if coupon else '', idempotency_key=key)
+    order = Order.objects.create(store=store, order_number=number, customer_name=data['customer_name'], customer_phone=data['customer_phone'], customer_email=data.get('customer_email', ''), district=data['district'], address=data['address'], note=data.get('note', ''), subtotal_paisa=subtotal, discount_paisa=discount, shipping_paisa=shipping, total_paisa=subtotal - discount + shipping, coupon_code=coupon.code if coupon else '', idempotency_key=key, payment_method=data.get('payment_method','COD'))
     for variant, qty, batches in lines:
         OrderItem.objects.create(order=order, variant=variant, product_name=variant.product.name, variant_name=variant.name, sku=variant.sku, unit_price_paisa=variant.price_paisa, quantity=qty, line_total_paisa=variant.price_paisa * qty)
         remaining = qty
