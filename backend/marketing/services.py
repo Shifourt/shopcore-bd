@@ -1,6 +1,6 @@
 import hashlib,json,os,re,urllib.request
 from django.utils import timezone
-from .models import MetaConfig,MetaEvent
+from .models import MetaConfig,MetaEvent,NotificationLog
 def _hash(v):
     v=re.sub(r'[^a-z0-9@.]','',str(v).strip().lower())
     return hashlib.sha256(v.encode()).hexdigest() if v else None
@@ -37,3 +37,14 @@ def send_event(event):
     except Exception as e:
         event.status='FAILED';event.response={'error':str(e)}
     event.save();return event
+
+def queue_order_notifications(order):
+    payload={'order_number':order.order_number,'total_bdt':order.total_paisa/100,'payment_method':order.payment_method,'status':order.status}
+    logs=[]
+    if order.customer_phone:logs.append(NotificationLog.objects.create(store=order.store,channel='SMS',recipient=order.customer_phone,template='order_placed',payload=payload))
+    if order.customer_email:logs.append(NotificationLog.objects.create(store=order.store,channel='EMAIL',recipient=order.customer_email,template='order_placed',payload=payload))
+    return logs
+def send_notification(log):
+    # Console provider first; real SMS/email adapters plug in here with env credentials.
+    print(f"[notification:{log.channel}] {log.recipient} {log.template} {log.payload}")
+    log.status='SENT';log.sent_at=timezone.now();log.save();return log
