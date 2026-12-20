@@ -1,150 +1,19 @@
-import { useEffect, useState } from 'react'
-
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api/v1'
-const sections = ['Dashboard', 'Products', 'Orders', 'Payments', 'Meta', 'Settings']
-
-type Variant = { id: string; sku: string; price_paisa: number }
-type Product = {
-  id: string
-  name: string
-  slug: string
-  kind: string
-  status: string
-  category: { name: string } | null
-  brand: { name: string } | null
-  variants: Variant[]
-  images: { image_url: string; alt_text: string }[]
-}
-
-const taka = (paisa: number) => `\u09f3${(paisa / 100).toLocaleString('en-BD')}`
-
-export default function App() {
-  const [health, setHealth] = useState('checking')
-  const [section, setSection] = useState('Dashboard')
-  const [products, setProducts] = useState<Product[]>([])
-  const [q, setQ] = useState('')
-  const [state, setState] = useState('')
-
-  useEffect(() => {
-    fetch(`${API_URL}/health/`).then(async (res) => {
-      const data = await res.json().catch(() => ({}))
-      setHealth(data.status ?? `error ${res.status}`)
-    }).catch(() => setHealth('offline'))
-  }, [])
-
-  useEffect(() => {
-    if (section !== 'Products') return
-    const t = setTimeout(() => {
-      setState('Loading products\u2026')
-      fetch(`${API_URL}/products/${q ? `?q=${encodeURIComponent(q)}` : ''}`)
-        .then(async (res) => {
-          if (!res.ok) throw new Error('failed')
-          const data = await res.json()
-          const items: Product[] = Array.isArray(data) ? data : data.results
-          setProducts(items)
-          setState(items.length ? '' : 'No products found. Seed demo data or change search.')
-        })
-        .catch(() => setState('API offline. Start Django on port 8000.'))
-    }, 250)
-    return () => clearTimeout(t)
-  }, [section, q])
-
-  return (
-    <div className="flex min-h-screen bg-neutral-50 text-neutral-900">
-      <aside className="w-64 border-r bg-white p-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">ShopCore BD</p>
-        <h1 className="mt-1 text-2xl font-bold">Admin</h1>
-        <nav className="mt-8 space-y-2">
-          {sections.map((name) => (
-            <button
-              key={name}
-              onClick={() => setSection(name)}
-              className={`block w-full rounded-lg px-3 py-2 text-left hover:bg-neutral-100 ${section === name ? 'bg-neutral-900 font-semibold text-white hover:bg-neutral-900' : ''}`}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-      </aside>
-      <main className="flex-1 p-8">
-        <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold">{section}</h2>
-          <span className="rounded-full border bg-white px-3 py-1 text-sm">API: {health}</span>
-        </div>
-
-        {section === 'Dashboard' && (
-          <>
-            <section className="mt-8 grid gap-4 sm:grid-cols-3">
-              {['Products', 'Orders', 'Payments'].map((name) => (
-                <div key={name} className="rounded-2xl border bg-white p-6">
-                  <h3 className="font-semibold">{name}</h3>
-                  <p className="mt-2 text-neutral-600">
-                    {name === 'Products' ? 'Catalog is live. Open Products in the sidebar.' : 'Coming in next phases.'}
-                  </p>
-                </div>
-              ))}
-            </section>
-            <p className="mt-8 text-sm text-neutral-500">Meta Pixel/CAPI and Bangladesh payment credentials will live in Settings, masked and encrypted server-side.</p>
-          </>
-        )}
-
-        {section === 'Products' && (
-          <>
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search dress, serum…"
-              className="mt-8 w-full max-w-md rounded-full border bg-white px-5 py-3 outline-none focus:border-neutral-900"
-            />
-            {state && <p className="mt-6 rounded-2xl bg-neutral-100 p-5 text-neutral-600">{state}</p>}
-            {products.length > 0 && (
-              <div className="mt-6 overflow-hidden rounded-2xl border bg-white">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-neutral-100 text-neutral-600">
-                    <tr>
-                      <th className="px-4 py-3">Product</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">Brand</th>
-                      <th className="px-4 py-3">Kind</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Variants</th>
-                      <th className="px-4 py-3">From</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {products.map((p) => (
-                      <tr key={p.id} className="border-t">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            {p.images[0] && <img src={p.images[0].image_url} alt={p.images[0].alt_text || p.name} className="h-10 w-10 rounded-lg object-cover" />}
-                            <div>
-                              <p className="font-semibold">{p.name}</p>
-                              <p className="text-xs text-neutral-500">/{p.slug}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">{p.category?.name ?? '\u2014'}</td>
-                        <td className="px-4 py-3">{p.brand?.name ?? '\u2014'}</td>
-                        <td className="px-4 py-3">{p.kind}</td>
-                        <td className="px-4 py-3">{p.status}</td>
-                        <td className="px-4 py-3">{p.variants.length}</td>
-                        <td className="px-4 py-3 font-semibold">
-                          {p.variants.length ? taka(Math.min(...p.variants.map((v) => v.price_paisa))) : '\u2014'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p className="mt-4 text-sm text-neutral-500">Read-only for now. Create/edit arrives with staff login, so nobody can change the catalog without permission.</p>
-          </>
-        )}
-
-        {section !== 'Dashboard' && section !== 'Products' && (
-          <p className="mt-8 rounded-2xl border bg-white p-6 text-neutral-600">Coming in next phases.</p>
-        )}
-      </main>
-    </div>
-  )
+import {useEffect,useState} from 'react'
+const API=import.meta.env.VITE_API_URL||'http://127.0.0.1:8000/api/v1'
+type Product={id:string,name:string,slug:string,kind:string,status:string,category?:{name:string},brand?:{name:string},variants:{price_paisa:number}[]}
+type Order={id:string,order_number:string,customer_name:string,customer_phone:string,district:string,status:string,payment_method:string,payment_status:string,total_paisa:number}
+const taka=(p:number)=>'৳'+(p/100).toLocaleString('en-BD')
+export default function App(){
+ const[page,setPage]=useState('Dashboard');const[health,setHealth]=useState('checking');const[products,setProducts]=useState<Product[]>([]);const[orders,setOrders]=useState<Order[]>([]);const[token,setToken]=useState(localStorage.getItem('staff-token')||'');const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[msg,setMsg]=useState('')
+ useEffect(()=>{fetch(API+'/health/').then(r=>setHealth(r.ok?'ok':'offline')).catch(()=>setHealth('offline'));fetch(API+'/products/').then(r=>r.json()).then(d=>setProducts(Array.isArray(d)?d:d.results||[])).catch(()=>{})},[])
+ const loadOrders=(t:string)=>fetch(API+'/staff/orders/',{headers:{Authorization:'Token '+t}}).then(async r=>{if(!r.ok)throw new Error('Login required');setOrders(await r.json())}).catch(e=>setMsg(e.message))
+ useEffect(()=>{if(token&&page==='Orders')loadOrders(token)},[token,page])
+ const login=async()=>{const r=await fetch(API+'/auth/staff-login/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Login failed');return}localStorage.setItem('staff-token',d.token);setToken(d.token);setMsg('Logged in as '+d.email)}
+ return <div className="min-h-screen bg-stone-100 text-stone-900 flex"><aside className="w-56 bg-stone-900 text-white p-5"><h1 className="font-bold text-xl mb-6">ShopCore BD</h1>{['Dashboard','Products','Orders'].map(x=><button key={x} onClick={()=>setPage(x)} className={`block w-full text-left px-3 py-2 rounded ${page===x?'bg-white text-stone-900':''}`}>{x}</button>)}<p className="mt-6 text-sm">API: {health}</p></aside>
+ <main className="flex-1 p-8"><h2 className="text-3xl font-bold mb-6">{page}</h2>{msg&&<p className="mb-4">{msg}</p>}
+ {page==='Dashboard'&&<div className="grid grid-cols-3 gap-4"><div className="bg-white p-5 rounded-xl">Products<br/><b className="text-3xl">{products.length}</b></div><div className="bg-white p-5 rounded-xl">Payments<br/>SSLCommerz sandbox proven</div><div className="bg-white p-5 rounded-xl">Meta<br/>Pixel + CAPI ready</div></div>}
+ {page==='Products'&&<div className="bg-white rounded-xl overflow-hidden"><table className="w-full text-left"><thead><tr className="border-b"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead><tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-3">{p.name}<br/><small>{p.slug}</small></td><td>{p.category?.name}</td><td>{p.kind}</td><td>{p.status}</td><td>{taka(Math.min(...p.variants.map(v=>v.price_paisa)))}</td></tr>)}</tbody></table></div>}
+ {page==='Orders'&&(!token?<div className="bg-white p-6 rounded-xl max-w-md space-y-3"><input className="border rounded w-full p-3" placeholder="Staff email" value={email} onChange={e=>setEmail(e.target.value)}/><input type="password" className="border rounded w-full p-3" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)}/><button onClick={login} className="bg-stone-900 text-white px-5 py-3 rounded">Staff login</button></div>:
+ <div className="bg-white rounded-xl overflow-hidden"><table className="w-full text-left"><thead><tr className="border-b"><th className="p-3">Order</th><th>Customer</th><th>District</th><th>Status</th><th>Payment</th><th>Total</th></tr></thead><tbody>{orders.map(o=><tr key={o.id} className="border-b"><td className="p-3">{o.order_number}</td><td>{o.customer_name}<br/><small>{o.customer_phone}</small></td><td>{o.district}</td><td>{o.status}</td><td>{o.payment_method} / {o.payment_status}</td><td>{taka(o.total_paisa)}</td></tr>)}</tbody></table></div>)}
+ </main></div>
 }
