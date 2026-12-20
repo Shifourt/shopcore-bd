@@ -23,7 +23,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     # Third-party apps
-    'rest_framework',
+    'rest_framework','rest_framework.authtoken',
     'corsheaders',
     'drf_spectacular',
 
@@ -163,3 +163,4 @@ SPECTACULAR_SETTINGS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*globals().get('CORS_ALLOWED_ORIGINS', []), 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173']))
+REST_FRAMEWORK={**globals().get('REST_FRAMEWORK',{}),'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.TokenAuthentication','rest_framework.authentication.SessionAuthentication']}
