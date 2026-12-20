@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from .serializers import CheckoutSerializer, OrderSerializer
 from .services import create_cod_order
 from payments.services import start_sslcommerz_payment
+from marketing.services import queue_purchase,queue_order_notifications
 
 
 class CheckoutView(APIView):
