@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .serializers import CheckoutSerializer, OrderSerializer
 from .services import create_cod_order
+from payments.services import start_sslcommerz_payment
 
 
 class CheckoutView(APIView):
@@ -12,4 +13,7 @@ class CheckoutView(APIView):
         serializer = CheckoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         order, created = create_cod_order(serializer.validated_data)
-        return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        data=OrderSerializer(order).data
+        if order.payment_method=='ONLINE' and order.payment_status!='PAID':
+            txn=start_sslcommerz_payment(order); data['payment_url']=txn.payment_url; data['payment_status']=txn.status
+        return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
