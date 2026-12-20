@@ -10,6 +10,7 @@ urlpatterns = [
     path('api/v1/', include('catalog.urls')),
     path('api/v1/', include('orders.urls')),
     path('api/v1/', include('payments.urls')),
+    path('api/v1/', include('marketing.urls')),
     path('api/v1/health/', health_check, name='health_check'),
 
     # OpenAPI Schema and Docs

@@ -1,0 +1,4 @@
+declare global{interface Window{fbq?:(...a:unknown[])=>void;_fbq?:unknown}}
+let loaded='';
+export async function initMeta(api:string){try{const r=await fetch(`${api}/marketing/meta-config/`);const d=await r.json();if(!d.enabled||!d.pixel_id||loaded===d.pixel_id)return;loaded=d.pixel_id;const s=document.createElement('script');s.async=true;s.src='https://connect.facebook.net/en_US/fbevents.js';document.head.appendChild(s);window.fbq=window.fbq||((...a:unknown[])=>{(window.fbq as unknown as {queue?:unknown[]}).queue=((window.fbq as unknown as {queue?:unknown[]}).queue||[]);(window.fbq as unknown as {queue:unknown[]}).queue.push(a)});window.fbq('init',d.pixel_id);window.fbq('track','PageView')}catch{}}
+export function trackMeta(event:string,params:Record<string,unknown>={},eventId?:string){window.fbq?.('track',event,params,eventId?{eventID:eventId}:undefined)}
