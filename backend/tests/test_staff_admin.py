@@ -30,3 +30,19 @@ def test_variants_archive():
     r=c.post('/api/v1/staff/products/',{'name':'Shirt','category':'Fashion','price_bdt':100,'sku':'S-M','variants':[{'sku':'S-L','name':'Large','size':'L','color':'Blue','price_bdt':120,'stock':3}]},format='json')
     assert r.status_code==201 and len(r.data['variants'])==2
     r=c.post('/api/v1/staff/products/shirt/archive/');assert r.data['status']=='ARCHIVED'
+
+
+@pytest.mark.django_db
+def test_brands_and_category_edit():
+    Store.objects.create(name='Demo', slug='demo4', is_active=True)
+    U = get_user_model(); u = U.objects.create_user(email='b@example.com', password='test-pass-123', role='OWNER')
+    c = APIClient(); c.force_authenticate(u)
+    r = c.post('/api/v1/staff/brands/', {'name': 'Aarong'}, format='json')
+    assert r.status_code == 201 and r.data['slug'] == 'aarong'
+    c.post('/api/v1/staff/categories/', {'name': 'Dresses'}, format='json')
+    r = c.patch('/api/v1/staff/categories/dresses/', {'name': 'Women Dresses'}, format='json')
+    assert r.status_code == 200 and r.data['name'] == 'Women Dresses'
+    r = c.delete('/api/v1/staff/categories/dresses/')
+    assert r.status_code == 204
+    r = c.delete('/api/v1/staff/brands/aarong/')
+    assert r.status_code == 204

@@ -99,7 +99,7 @@ def categories(request):
         if request.data.get('parent'):parent=Category.objects.filter(store=store,name=request.data['parent']).first()
         c,_=Category.objects.get_or_create(store=store,slug=slugify(name),defaults={'name':name,'parent':parent,'description':request.data.get('description','')})
         return Response({'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else ''},status=201)
-    return Response([{'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else '', 'products':c.products.count()} for c in Category.objects.filter(store=store).select_related('parent')])
+    return Response([{'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else '', 'description':c.description,'products':c.products.count()} for c in Category.objects.filter(store=store).select_related('parent')])
 
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
@@ -147,3 +147,46 @@ def upload_image(request):
     fs=FileSystemStorage(location=settings.MEDIA_ROOT,base_url=settings.MEDIA_URL)
     name=fs.save('products/'+f.name,f)
     return Response({'url':request.build_absolute_uri(fs.url(name))},status=201)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def brands(request):
+    if not staff(request): return Response({'detail': 'Staff only'}, status=403)
+    store = Store.objects.filter(is_active=True).first() or Store.objects.first()
+    if request.method == 'POST':
+        name = (request.data.get('name') or '').strip()
+        if not name: return Response({'detail': 'Name required'}, status=400)
+        b, _ = Brand.objects.get_or_create(store=store, slug=slugify(name), defaults={'name': name})
+        return Response({'id': str(b.id), 'name': b.name, 'slug': b.slug}, status=201)
+    return Response([{'id': str(b.id), 'name': b.name, 'slug': b.slug, 'products': b.products.count()}
+                     for b in Brand.objects.filter(store=store)])
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def category_detail(request, slug):
+    if not staff(request): return Response({'detail': 'Staff only'}, status=403)
+    c = get_object_or_404(Category, slug=slug)
+    if request.method == 'DELETE':
+        if c.products.exists():
+            return Response({'detail': 'Category has products. Move them first.'}, status=400)
+        if c.children.exists():
+            return Response({'detail': 'Category has sub-categories. Move them first.'}, status=400)
+        c.delete(); return Response(status=204)
+    name = (request.data.get('name') or '').strip()
+    if name: c.name = name
+    if 'description' in request.data: c.description = request.data['description']
+    if 'parent' in request.data:
+        c.parent = Category.objects.filter(store=c.store, name=request.data['parent']).exclude(id=c.id).first() if request.data['parent'] else None
+    c.save()
+    return Response({'id': str(c.id), 'name': c.name, 'slug': c.slug,
+                     'parent': c.parent.name if c.parent else '', 'products': c.products.count()})
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def brand_detail(request, slug):
+    if not staff(request): return Response({'detail': 'Staff only'}, status=403)
+    b = get_object_or_404(Brand, slug=slug)
+    if b.products.exists():
+        return Response({'detail': 'Brand has products. Move them first.'}, status=400)
+    b.delete(); return Response(status=204)
