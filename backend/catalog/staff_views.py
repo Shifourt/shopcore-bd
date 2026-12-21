@@ -1,0 +1,77 @@
+from django.db.models import Count,Sum
+from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
+from rest_framework.decorators import api_view,permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from core.models import Store
+from inventory.models import InventoryBatch
+from orders.models import Coupon,Order,OrderStatusHistory
+from .models import Brand,Category,Product,ProductImage,ProductVariant
+from .serializers import ProductListSerializer as ProductSerializer
+
+def staff(request):
+    return request.user.is_authenticated and request.user.is_store_staff
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def dashboard(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    orders=Order.objects.all();paid=orders.filter(payment_status='PAID')
+    cats=Category.objects.annotate(product_count=Count('products')).order_by('-product_count')[:5]
+    recent=orders.order_by('-created_at')[:5]
+    return Response({
+      'total_sales_paisa':paid.aggregate(x=Sum('total_paisa'))['x'] or 0,
+      'total_orders':orders.count(),'pending_orders':orders.filter(status='PENDING').count(),
+      'products':Product.objects.count(),'customers':orders.values('customer_phone').distinct().count(),
+      'cod_orders':orders.filter(payment_method='COD').count(),'online_orders':orders.filter(payment_method='ONLINE').count(),
+      'categories':[{'name':c.name,'products':c.product_count} for c in cats],
+      'recent_orders':[{'order_number':o.order_number,'customer_name':o.customer_name,'status':o.status,'payment_method':o.payment_method,'payment_status':o.payment_status,'total_paisa':o.total_paisa} for o in recent]})
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def create_product(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    d=request.data;name=(d.get('name') or '').strip()
+    if not name:return Response({'detail':'Name required'},status=400)
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    category,_=Category.objects.get_or_create(store=store,slug=slugify(d.get('category') or 'General'),defaults={'name':d.get('category') or 'General'})
+    brand=None
+    if d.get('brand'):brand,_=Brand.objects.get_or_create(store=store,slug=slugify(d['brand']),defaults={'name':d['brand']})
+    slug=slugify(name);base=slug;i=2
+    while Product.objects.filter(store=store,slug=slug).exists():slug=f'{base}-{i}';i+=1
+    product=Product.objects.create(store=store,category=category,brand=brand,name=name,slug=slug,description=d.get('description',''),kind=(d.get('kind') or 'OTHER').upper(),status=(d.get('status') or 'ACTIVE').upper(),is_returnable=bool(d.get('is_returnable',True)))
+    price=int(round(float(d.get('price_bdt') or 0)*100));compare=d.get('compare_at_bdt')
+    variant=ProductVariant.objects.create(product=product,sku=(d.get('sku') or slug.upper())[:80],name=d.get('variant_name') or 'Default',options={'size':d.get('size',''),'color':d.get('color','')},price_paisa=price,compare_at_price_paisa=int(round(float(compare)*100)) if compare else None)
+    qty=int(d.get('stock') or 0)
+    if qty:InventoryBatch.objects.create(variant=variant,batch_code='ADMIN-001',quantity_on_hand=qty)
+    if d.get('image_url'):ProductImage.objects.create(product=product,variant=variant,image_url=d['image_url'],alt_text=name)
+    return Response(ProductSerializer(product).data,status=201)
+
+@api_view(['GET','POST'])
+@permission_classes([IsAuthenticated])
+def coupons(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    if request.method=='POST':
+        d=request.data;code=(d.get('code') or '').strip().upper()
+        if not code:return Response({'detail':'Code required'},status=400)
+        c,_=Coupon.objects.update_or_create(store=store,code=code,defaults={'kind':(d.get('kind') or 'PERCENT').upper(),'value':int(d.get('value') or 10),'is_active':True})
+        return Response({'code':c.code,'kind':c.kind,'value':c.value,'used_count':c.used_count},status=201)
+    return Response([{'code':c.code,'kind':c.kind,'value':c.value,'used_count':c.used_count,'is_active':c.is_active} for c in Coupon.objects.filter(store=store)])
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def customers(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    rows=Order.objects.values('customer_name','customer_phone','customer_email','district').annotate(orders=Count('id'),spent_paisa=Sum('total_paisa')).order_by('-orders')
+    return Response(list(rows))
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def update_order_status(request,order_number):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    order=get_object_or_404(Order,order_number=order_number);new=(request.data.get('status') or '').upper()
+    if new not in dict(Order._meta.get_field('status').choices):return Response({'detail':'Bad status'},status=400)
+    old=order.status;order.status=new;order.save();OrderStatusHistory.objects.create(order=order,from_status=old,to_status=new,note='Admin update')
+    return Response({'order_number':order.order_number,'status':order.status})

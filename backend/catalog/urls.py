@@ -7,3 +7,6 @@ urlpatterns = [
     path('products/', ProductListView.as_view(), name='product-list'),
     path('products/<slug:slug>/', ProductDetailView.as_view(), name='product-detail'),
 ]
+
+from .staff_views import dashboard,create_product,coupons,customers,update_order_status
+urlpatterns+=[path('staff/dashboard/',dashboard),path('staff/products/',create_product),path('staff/coupons/',coupons),path('staff/customers/',customers),path('staff/orders/<str:order_number>/status/',update_order_status)]
