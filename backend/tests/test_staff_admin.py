@@ -11,3 +11,13 @@ def test_create_product_and_dashboard():
     assert r.status_code==201 and r.data['variants'][0]['price_paisa']==199900
     r=c.get('/api/v1/staff/dashboard/');assert r.status_code==200 and r.data['products']==1
     r=c.post('/api/v1/staff/coupons/',{'code':'EID15','kind':'PERCENT','value':15},format='json');assert r.status_code==201
+
+@pytest.mark.django_db
+def test_update_product():
+    from catalog.models import Product
+    store=Store.objects.create(name='Demo',slug='demo2',is_active=True)
+    U=get_user_model();u=U.objects.create_user(email='e@example.com',password='test-pass-123',role='OWNER')
+    c=APIClient();c.force_authenticate(u)
+    c.post('/api/v1/staff/products/',{'name':'Old','category':'Dresses','price_bdt':100,'stock':2,'sku':'OLD-1'},format='json')
+    r=c.patch('/api/v1/staff/products/old/',{'name':'New Name','price_bdt':250,'status':'DRAFT'},format='json')
+    assert r.status_code==200 and r.data['name']=='New Name' and r.data['status']=='DRAFT'

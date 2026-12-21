@@ -89,3 +89,30 @@ def categories(request):
         c,_=Category.objects.get_or_create(store=store,slug=slugify(name),defaults={'name':name,'parent':parent,'description':request.data.get('description','')})
         return Response({'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else ''},status=201)
     return Response([{'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else '', 'products':c.products.count()} for c in Category.objects.filter(store=store).select_related('parent')])
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_product(request,slug):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    product=get_object_or_404(Product,slug=slug);d=request.data;store=product.store
+    if d.get('name'):product.name=d['name'].strip()
+    if 'description' in d:product.description=d['description']
+    if d.get('kind'):product.kind=d['kind'].upper()
+    if d.get('status'):product.status=d['status'].upper()
+    if d.get('category'):
+        product.category,_=Category.objects.get_or_create(store=store,slug=slugify(d['category']),defaults={'name':d['category']})
+    if d.get('brand'):
+        product.brand,_=Brand.objects.get_or_create(store=store,slug=slugify(d['brand']),defaults={'name':d['brand']})
+    product.save()
+    variant=product.variants.first()
+    if variant:
+        if d.get('price_bdt') not in (None,''):variant.price_paisa=int(round(float(d['price_bdt'])*100))
+        if d.get('compare_at_bdt') not in (None,''):variant.compare_at_price_paisa=int(round(float(d['compare_at_bdt'])*100))
+        if d.get('sku'):variant.sku=d['sku']
+        variant.save()
+        if d.get('stock') not in (None,''):
+            batch=variant.batches.first() if hasattr(variant,'batches') else InventoryBatch.objects.filter(variant=variant).first()
+            if batch:batch.quantity_on_hand=int(d['stock']);batch.save()
+            else:InventoryBatch.objects.create(variant=variant,batch_code='ADMIN-001',quantity_on_hand=int(d['stock']))
+    if d.get('image_url'):ProductImage.objects.update_or_create(product=product,defaults={'image_url':d['image_url'],'alt_text':product.name})
+    return Response(ProductSerializer(product).data)

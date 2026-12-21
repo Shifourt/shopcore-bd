@@ -10,7 +10,7 @@ export default function App(){
  const[dash,setDash]=useState<Any|null>(null);const[products,setProducts]=useState<Any[]>([]);const[orders,setOrders]=useState<Any[]>([])
  const[customers,setCustomers]=useState<Any[]>([]);const[coupons,setCoupons]=useState<Any[]>([]);const[categories,setCategories]=useState<Any[]>([]);const[catForm,setCatForm]=useState<Any>({name:'',parent:'',description:''})
  const[form,setForm]=useState<Any>({name:'',category:'',brand:'',kind:'FASHION',price_bdt:'',compare_at_bdt:'',stock:'',sku:'',size:'',color:'',image_url:'',description:'',status:'ACTIVE'})
- const[coupon,setCoupon]=useState<Any>({code:'',kind:'PERCENT',value:10})
+ const[editing,setEditing]=useState('');const[coupon,setCoupon]=useState<Any>({code:'',kind:'PERCENT',value:10})
  const auth={'Content-Type':'application/json',Authorization:'Token '+token}
  const get=(path:string,set:(d:any)=>void)=>fetch(API+path,{headers:auth}).then(async r=>{if(!r.ok)throw new Error('Load failed: '+path);set(await r.json())}).catch(e=>setMsg(e.message))
  const loadAll=()=>{if(!token)return;get('/staff/dashboard/',setDash);get('/staff/orders/',setOrders);get('/staff/customers/',setCustomers);get('/staff/coupons/',setCoupons);get('/staff/categories/',setCategories);
@@ -18,7 +18,8 @@ export default function App(){
  useEffect(loadAll,[token])
  const login=async()=>{const r=await fetch(API+'/auth/staff-login/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Login failed');return}localStorage.setItem('staff-token',d.token);setToken(d.token);setMsg('Logged in as '+d.email)}
  const logout=()=>{localStorage.removeItem('staff-token');setToken('')}
- const createProduct=async()=>{const r=await fetch(API+'/staff/products/',{method:'POST',headers:auth,body:JSON.stringify(form)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Create failed');return}setMsg('Created: '+d.name);setPage('Products');loadAll()}
+ const startEdit=(p:Any)=>{const v=p.variants?.[0]||{};setEditing(p.slug);setForm({name:p.name,category:p.category?.name||'',brand:p.brand?.name||'',kind:p.kind,price_bdt:v.price_paisa?v.price_paisa/100:'',compare_at_bdt:v.compare_at_price_paisa?v.compare_at_price_paisa/100:'',stock:'',sku:v.sku||'',size:'',color:'',image_url:p.images?.[0]?.image_url||'',description:p.description||'',status:p.status});setPage('Create Product')}
+ const createProduct=async()=>{const r=await fetch(API+(editing?'/staff/products/'+editing+'/':'/staff/products/'),{method:editing?'PATCH':'POST',headers:auth,body:JSON.stringify(form)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Create failed');return}setMsg((editing?'Updated: ':'Created: ')+d.name);setEditing('');setPage('Products');loadAll()}
  const createCategory=async()=>{const r=await fetch(API+'/staff/categories/',{method:'POST',headers:auth,body:JSON.stringify(catForm)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Category failed');return}setMsg('Category saved: '+d.name);setCatForm({name:'',parent:'',description:''});loadAll()}
  const createCoupon=async()=>{const r=await fetch(API+'/staff/coupons/',{method:'POST',headers:auth,body:JSON.stringify(coupon)});if(!r.ok){setMsg('Coupon failed');return}setMsg('Coupon saved: '+coupon.code.toUpperCase());loadAll()}
  const setStatus=async(num:string,status:string)=>{const r=await fetch(API+'/staff/orders/'+num+'/status/',{method:'POST',headers:auth,body:JSON.stringify({status})});if(!r.ok){setMsg('Status update failed');return}setMsg(num+' → '+status);loadAll()}
@@ -44,9 +45,9 @@ export default function App(){
      {(dash.categories||[]).map((c:Any)=><p key={c.name} className="flex justify-between py-1"><span>{c.name}</span><b>{c.products} products</b></p>)}</div>
     <div className={card}><h3 className="font-bold mb-3">Recent orders</h3>
      {(dash.recent_orders||[]).map((o:Any)=><p key={o.order_number} className="flex justify-between py-1"><span>{o.order_number} · {o.customer_name}</span><b>{taka(o.total_paisa)}</b></p>)}</div></div></div>}
-   {page==='Products'&&<div><div className="flex justify-end mb-3"><button onClick={()=>setPage('Create Product')} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
+   {page==='Products'&&<div><div className="flex justify-end mb-3"><button onClick={()=>{setEditing('');setPage('Create Product')}} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th><th></th></tr></thead>
     <tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-3 font-medium">{p.name}<br/><small className="text-stone-500">{p.slug}</small></td><td>{p.category?.name}</td><td>{p.kind}</td><td>{p.status}</td>
-    <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td></tr>)}</tbody></table></div></div>}
+    <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td><td><button onClick={()=>startEdit(p)} className="text-orange-600 font-semibold">Edit</button></td></tr>)}</tbody></table></div></div>}
    {page==='Create Product'&&<div className={card+' max-w-3xl'}><div className="grid grid-cols-2 gap-3">
     {[['name','Product name *'],['brand','Brand'],['price_bdt','Price ৳ *'],['compare_at_bdt','Compare-at price ৳'],['stock','Stock quantity'],['sku','SKU'],['size','Size'],['color','Color / shade'],['image_url','Image URL']].map(([k,label])=>
      <label key={k} className="text-sm">{label}<input className={inp} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
@@ -54,7 +55,7 @@ export default function App(){
     <label className="text-sm">Kind<select className={inp} value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}><option>FASHION</option><option>COSMETICS</option><option>OTHER</option></select></label>
     <label className="text-sm">Status<select className={inp} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option>ACTIVE</option><option>DRAFT</option></select></label>
     <label className="text-sm col-span-2">Description<textarea className={inp} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label></div>
-    <button onClick={createProduct} className="mt-4 bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold">Create product</button></div>}
+    <button onClick={createProduct} className="mt-4 bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold">{editing?'Save changes':'Create product'}</button></div>}
    {page==='Orders'&&<div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Order</th><th>Customer</th><th>District</th><th>Status</th><th>Payment</th><th>Total</th></tr></thead>
     <tbody>{orders.map(o=><tr key={o.id} className="border-b"><td className="p-3 font-medium">{o.order_number}</td><td>{o.customer_name}<br/><small className="text-stone-500">{o.customer_phone}</small></td><td>{o.district}</td>
     <td><select className="border border-orange-200 rounded p-1.5" value={o.status} onChange={e=>setStatus(o.order_number,e.target.value)}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></td>
