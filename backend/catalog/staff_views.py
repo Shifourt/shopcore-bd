@@ -190,3 +190,18 @@ def brand_detail(request, slug):
     if b.products.exists():
         return Response({'detail': 'Brand has products. Move them first.'}, status=400)
     b.delete(); return Response(status=204)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def inventory(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from datetime import date,timedelta
+    today=date.today();rows=[]
+    for b in InventoryBatch.objects.select_related('variant','variant__product').order_by('expiry_date','received_at'):
+        avail=max(b.quantity_on_hand-b.quantity_reserved,0)
+        alert=''
+        if avail<=5:alert='LOW_STOCK'
+        if b.expiry_date and b.expiry_date<=today+timedelta(days=90):alert='EXPIRY_SOON'
+        if b.status in ('EXPIRED','QUARANTINED'):alert=b.status
+        rows.append({'product':b.variant.product.name,'sku':b.variant.sku,'batch':b.batch_code,'on_hand':b.quantity_on_hand,'reserved':b.quantity_reserved,'available':avail,'expiry':str(b.expiry_date) if b.expiry_date else '','status':b.status,'alert':alert})
+    return Response(rows)
