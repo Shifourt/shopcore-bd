@@ -21,3 +21,12 @@ def test_update_product():
     c.post('/api/v1/staff/products/',{'name':'Old','category':'Dresses','price_bdt':100,'stock':2,'sku':'OLD-1'},format='json')
     r=c.patch('/api/v1/staff/products/old/',{'name':'New Name','price_bdt':250,'status':'DRAFT'},format='json')
     assert r.status_code==200 and r.data['name']=='New Name' and r.data['status']=='DRAFT'
+
+@pytest.mark.django_db
+def test_variants_archive():
+    Store.objects.create(name='Demo',slug='demo3',is_active=True)
+    U=get_user_model();u=U.objects.create_user(email='v@example.com',password='test-pass-123',role='OWNER')
+    c=APIClient();c.force_authenticate(u)
+    r=c.post('/api/v1/staff/products/',{'name':'Shirt','category':'Fashion','price_bdt':100,'sku':'S-M','variants':[{'sku':'S-L','name':'Large','size':'L','color':'Blue','price_bdt':120,'stock':3}]},format='json')
+    assert r.status_code==201 and len(r.data['variants'])==2
+    r=c.post('/api/v1/staff/products/shirt/archive/');assert r.data['status']=='ARCHIVED'

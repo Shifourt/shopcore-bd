@@ -10,6 +10,16 @@ from orders.models import Coupon,Order,OrderStatusHistory
 from .models import Brand,Category,Product,ProductImage,ProductVariant
 from .serializers import ProductListSerializer as ProductSerializer
 
+def save_variants(product,rows):
+    for row in rows or []:
+        sku=(row.get('sku') or '').strip()
+        if not sku:continue
+        v,_=ProductVariant.objects.update_or_create(product=product,sku=sku,defaults={'name':row.get('name') or 'Default','options':{'size':row.get('size',''),'color':row.get('color','')},'price_paisa':int(round(float(row.get('price_bdt') or 0)*100)),'compare_at_price_paisa':int(round(float(row['compare_at_bdt'])*100)) if row.get('compare_at_bdt') else None,'is_active':True})
+        if row.get('stock') not in (None,''):
+            batch=InventoryBatch.objects.filter(variant=v).first()
+            if batch:batch.quantity_on_hand=int(row['stock']);batch.save()
+            else:InventoryBatch.objects.create(variant=v,batch_code='ADMIN-001',quantity_on_hand=int(row['stock']))
+
 def staff(request):
     return request.user.is_authenticated and request.user.is_store_staff
 
@@ -46,6 +56,7 @@ def create_product(request):
     qty=int(d.get('stock') or 0)
     if qty:InventoryBatch.objects.create(variant=variant,batch_code='ADMIN-001',quantity_on_hand=qty)
     if d.get('image_url'):ProductImage.objects.create(product=product,variant=variant,image_url=d['image_url'],alt_text=name)
+    save_variants(product,d.get('variants'))
     return Response(ProductSerializer(product).data,status=201)
 
 @api_view(['GET','POST'])
@@ -114,5 +125,25 @@ def update_product(request,slug):
             batch=variant.batches.first() if hasattr(variant,'batches') else InventoryBatch.objects.filter(variant=variant).first()
             if batch:batch.quantity_on_hand=int(d['stock']);batch.save()
             else:InventoryBatch.objects.create(variant=variant,batch_code='ADMIN-001',quantity_on_hand=int(d['stock']))
+    save_variants(product,d.get('variants'))
     if d.get('image_url'):ProductImage.objects.update_or_create(product=product,defaults={'image_url':d['image_url'],'alt_text':product.name})
     return Response(ProductSerializer(product).data)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def archive_product(request,slug):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    product=get_object_or_404(Product,slug=slug);product.status='ARCHIVED';product.save()
+    return Response({'slug':product.slug,'status':product.status})
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def upload_image(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    f=request.FILES.get('file')
+    if not f:return Response({'detail':'File required'},status=400)
+    from django.conf import settings
+    from django.core.files.storage import FileSystemStorage
+    fs=FileSystemStorage(location=settings.MEDIA_ROOT,base_url=settings.MEDIA_URL)
+    name=fs.save('products/'+f.name,f)
+    return Response({'url':request.build_absolute_uri(fs.url(name))},status=201)
