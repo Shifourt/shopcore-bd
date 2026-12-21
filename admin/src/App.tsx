@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 const API=import.meta.env.VITE_API_URL||'http://127.0.0.1:8000/api/v1'
 const taka=(p:number)=>'৳'+Math.round((p||0)/100).toLocaleString('en-BD')
-const PAGES=['Dashboard','Orders','Products','Create Product','Customers','Discounts','Reports','Integrations','Settings']
+const PAGES=['Dashboard','Orders','Products','Customers','Discounts','Reports','Integrations','Settings']
 const STATUSES=['PENDING','CONFIRMED','SHIPPED','DELIVERED','CANCELLED','RETURNED','PAID_OUT_OF_STOCK_REVIEW']
 type Any=Record<string,any>
 export default function App(){
@@ -31,10 +31,10 @@ export default function App(){
  return <div className="min-h-screen bg-[#fff7ed] text-stone-900 flex">
   <aside className="w-60 bg-white border-r border-orange-100 p-5 flex flex-col">
    <h1 className="font-bold text-xl mb-1">🛍️ ShopCore BD</h1><p className="text-sm text-stone-500 mb-6">Bangladesh store admin</p>
-   {PAGES.map(x=><button key={x} onClick={()=>setPage(x)} className={`block w-full text-left px-3 py-2.5 rounded-lg mb-1 ${page===x?'bg-orange-500 text-white font-semibold':'hover:bg-orange-50'}`}>{x==='Create Product'?'+ Create Product':x}</button>)}
+   {PAGES.map(x=><button key={x} onClick={()=>setPage(x)} className={`block w-full text-left px-3 py-2.5 rounded-lg mb-1 ${page===x?'bg-orange-500 text-white font-semibold':'hover:bg-orange-50'}`}>{x}</button>)}
    <button onClick={logout} className="mt-auto text-left px-3 py-2 text-stone-500">Logout</button></aside>
   <main className="flex-1 p-8 overflow-x-auto"><div className="flex items-center justify-between mb-6"><h2 className="text-3xl font-bold">{page}</h2>
-   <button onClick={()=>setPage('Create Product')} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div>
+   </div>
    {msg&&<p className="mb-4 bg-orange-100 text-orange-800 px-4 py-2 rounded-lg">{msg}</p>}
    {page==='Dashboard'&&dash&&<div className="space-y-4"><div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
     {[['Total sales (paid)',taka(dash.total_sales_paisa)],['Orders',dash.total_orders],['Pending orders',dash.pending_orders],['Products',dash.products],['Customers',dash.customers],['COD orders',dash.cod_orders],['Online orders',dash.online_orders]].map(([k,v])=>
@@ -43,9 +43,9 @@ export default function App(){
      {(dash.categories||[]).map((c:Any)=><p key={c.name} className="flex justify-between py-1"><span>{c.name}</span><b>{c.products} products</b></p>)}</div>
     <div className={card}><h3 className="font-bold mb-3">Recent orders</h3>
      {(dash.recent_orders||[]).map((o:Any)=><p key={o.order_number} className="flex justify-between py-1"><span>{o.order_number} · {o.customer_name}</span><b>{taka(o.total_paisa)}</b></p>)}</div></div></div>}
-   {page==='Products'&&<div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
+   {page==='Products'&&<div><div className="flex justify-end mb-3"><button onClick={()=>setPage('Create Product')} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
     <tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-3 font-medium">{p.name}<br/><small className="text-stone-500">{p.slug}</small></td><td>{p.category?.name}</td><td>{p.kind}</td><td>{p.status}</td>
-    <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td></tr>)}</tbody></table></div>}
+    <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td></tr>)}</tbody></table></div></div>}
    {page==='Create Product'&&<div className={card+' max-w-3xl'}><div className="grid grid-cols-2 gap-3">
     {[['name','Product name *'],['category','Category'],['brand','Brand'],['price_bdt','Price ৳ *'],['compare_at_bdt','Compare-at price ৳'],['stock','Stock quantity'],['sku','SKU'],['size','Size'],['color','Color / shade'],['image_url','Image URL']].map(([k,label])=>
      <label key={k} className="text-sm">{label}<input className={inp} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
