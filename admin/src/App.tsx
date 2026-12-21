@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 const API=import.meta.env.VITE_API_URL||'http://127.0.0.1:8000/api/v1'
 const taka=(p:number)=>'৳'+Math.round((p||0)/100).toLocaleString('en-BD')
-const PAGES=['Dashboard','Orders','Products','Customers','Discounts','Reports','Integrations','Settings']
+const PAGES=['Dashboard','Orders','Products','Categories','Customers','Discounts','Reports','Integrations','Settings']
 const STATUSES=['PENDING','CONFIRMED','SHIPPED','DELIVERED','CANCELLED','RETURNED','PAID_OUT_OF_STOCK_REVIEW']
 type Any=Record<string,any>
 export default function App(){
@@ -44,7 +44,7 @@ export default function App(){
      {(dash.categories||[]).map((c:Any)=><p key={c.name} className="flex justify-between py-1"><span>{c.name}</span><b>{c.products} products</b></p>)}</div>
     <div className={card}><h3 className="font-bold mb-3">Recent orders</h3>
      {(dash.recent_orders||[]).map((o:Any)=><p key={o.order_number} className="flex justify-between py-1"><span>{o.order_number} · {o.customer_name}</span><b>{taka(o.total_paisa)}</b></p>)}</div></div></div>}
-   {page==='Products'&&<div><div className="flex justify-end mb-3"></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
+   {page==='Products'&&<div><div className="flex justify-end mb-3"><button onClick={()=>setPage('Create Product')} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
     <tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-3 font-medium">{p.name}<br/><small className="text-stone-500">{p.slug}</small></td><td>{p.category?.name}</td><td>{p.kind}</td><td>{p.status}</td>
     <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td></tr>)}</tbody></table></div></div>}
    {page==='Create Product'&&<div className={card+' max-w-3xl'}><div className="grid grid-cols-2 gap-3">
