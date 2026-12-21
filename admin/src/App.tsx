@@ -8,17 +8,18 @@ export default function App(){
  const[page,setPage]=useState('Dashboard');const[token,setToken]=useState(localStorage.getItem('staff-token')||'')
  const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[msg,setMsg]=useState('')
  const[dash,setDash]=useState<Any|null>(null);const[products,setProducts]=useState<Any[]>([]);const[orders,setOrders]=useState<Any[]>([])
- const[customers,setCustomers]=useState<Any[]>([]);const[coupons,setCoupons]=useState<Any[]>([])
+ const[customers,setCustomers]=useState<Any[]>([]);const[coupons,setCoupons]=useState<Any[]>([]);const[categories,setCategories]=useState<Any[]>([]);const[catForm,setCatForm]=useState<Any>({name:'',parent:'',description:''})
  const[form,setForm]=useState<Any>({name:'',category:'',brand:'',kind:'FASHION',price_bdt:'',compare_at_bdt:'',stock:'',sku:'',size:'',color:'',image_url:'',description:'',status:'ACTIVE'})
  const[coupon,setCoupon]=useState<Any>({code:'',kind:'PERCENT',value:10})
  const auth={'Content-Type':'application/json',Authorization:'Token '+token}
  const get=(path:string,set:(d:any)=>void)=>fetch(API+path,{headers:auth}).then(async r=>{if(!r.ok)throw new Error('Load failed: '+path);set(await r.json())}).catch(e=>setMsg(e.message))
- const loadAll=()=>{if(!token)return;get('/staff/dashboard/',setDash);get('/staff/orders/',setOrders);get('/staff/customers/',setCustomers);get('/staff/coupons/',setCoupons);
+ const loadAll=()=>{if(!token)return;get('/staff/dashboard/',setDash);get('/staff/orders/',setOrders);get('/staff/customers/',setCustomers);get('/staff/coupons/',setCoupons);get('/staff/categories/',setCategories);
   fetch(API+'/products/').then(r=>r.json()).then(d=>setProducts(Array.isArray(d)?d:d.results||[])).catch(()=>{})}
  useEffect(loadAll,[token])
  const login=async()=>{const r=await fetch(API+'/auth/staff-login/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Login failed');return}localStorage.setItem('staff-token',d.token);setToken(d.token);setMsg('Logged in as '+d.email)}
  const logout=()=>{localStorage.removeItem('staff-token');setToken('')}
  const createProduct=async()=>{const r=await fetch(API+'/staff/products/',{method:'POST',headers:auth,body:JSON.stringify(form)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Create failed');return}setMsg('Created: '+d.name);setPage('Products');loadAll()}
+ const createCategory=async()=>{const r=await fetch(API+'/staff/categories/',{method:'POST',headers:auth,body:JSON.stringify(catForm)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Category failed');return}setMsg('Category saved: '+d.name);setCatForm({name:'',parent:'',description:''});loadAll()}
  const createCoupon=async()=>{const r=await fetch(API+'/staff/coupons/',{method:'POST',headers:auth,body:JSON.stringify(coupon)});if(!r.ok){setMsg('Coupon failed');return}setMsg('Coupon saved: '+coupon.code.toUpperCase());loadAll()}
  const setStatus=async(num:string,status:string)=>{const r=await fetch(API+'/staff/orders/'+num+'/status/',{method:'POST',headers:auth,body:JSON.stringify({status})});if(!r.ok){setMsg('Status update failed');return}setMsg(num+' → '+status);loadAll()}
  const inp='border border-orange-200 rounded-lg w-full p-3 bg-white'
@@ -43,12 +44,13 @@ export default function App(){
      {(dash.categories||[]).map((c:Any)=><p key={c.name} className="flex justify-between py-1"><span>{c.name}</span><b>{c.products} products</b></p>)}</div>
     <div className={card}><h3 className="font-bold mb-3">Recent orders</h3>
      {(dash.recent_orders||[]).map((o:Any)=><p key={o.order_number} className="flex justify-between py-1"><span>{o.order_number} · {o.customer_name}</span><b>{taka(o.total_paisa)}</b></p>)}</div></div></div>}
-   {page==='Products'&&<div><div className="flex justify-end mb-3"><button onClick={()=>setPage('Create Product')} className="bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold">+ Create Product</button></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
+   {page==='Products'&&<div><div className="flex justify-end mb-3"></div><div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>Category</th><th>Kind</th><th>Status</th><th>From</th></tr></thead>
     <tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-3 font-medium">{p.name}<br/><small className="text-stone-500">{p.slug}</small></td><td>{p.category?.name}</td><td>{p.kind}</td><td>{p.status}</td>
     <td>{p.variants?.length?taka(Math.min(...p.variants.map((v:Any)=>v.price_paisa))):'-'}</td></tr>)}</tbody></table></div></div>}
    {page==='Create Product'&&<div className={card+' max-w-3xl'}><div className="grid grid-cols-2 gap-3">
-    {[['name','Product name *'],['category','Category'],['brand','Brand'],['price_bdt','Price ৳ *'],['compare_at_bdt','Compare-at price ৳'],['stock','Stock quantity'],['sku','SKU'],['size','Size'],['color','Color / shade'],['image_url','Image URL']].map(([k,label])=>
+    {[['name','Product name *'],['brand','Brand'],['price_bdt','Price ৳ *'],['compare_at_bdt','Compare-at price ৳'],['stock','Stock quantity'],['sku','SKU'],['size','Size'],['color','Color / shade'],['image_url','Image URL']].map(([k,label])=>
      <label key={k} className="text-sm">{label}<input className={inp} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
+    <label className="text-sm">Category<select className={inp} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}><option value="">Select category</option>{categories.map(c=><option key={c.id} value={c.name}>{c.parent?c.parent+' / ':''}{c.name}</option>)}</select></label>
     <label className="text-sm">Kind<select className={inp} value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}><option>FASHION</option><option>COSMETICS</option><option>OTHER</option></select></label>
     <label className="text-sm">Status<select className={inp} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option>ACTIVE</option><option>DRAFT</option></select></label>
     <label className="text-sm col-span-2">Description<textarea className={inp} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label></div>
@@ -57,6 +59,12 @@ export default function App(){
     <tbody>{orders.map(o=><tr key={o.id} className="border-b"><td className="p-3 font-medium">{o.order_number}</td><td>{o.customer_name}<br/><small className="text-stone-500">{o.customer_phone}</small></td><td>{o.district}</td>
     <td><select className="border border-orange-200 rounded p-1.5" value={o.status} onChange={e=>setStatus(o.order_number,e.target.value)}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></td>
     <td>{o.payment_method} / {o.payment_status}</td><td>{taka(o.total_paisa)}</td></tr>)}</tbody></table></div>}
+   {page==='Categories'&&<div className="space-y-4"><div className={card+' max-w-2xl'}><h3 className="font-bold mb-3">Create category</h3><div className="grid grid-cols-2 gap-3">
+    <input className={inp} placeholder="Category name *" value={catForm.name} onChange={e=>setCatForm({...catForm,name:e.target.value})}/>
+    <select className={inp} value={catForm.parent} onChange={e=>setCatForm({...catForm,parent:e.target.value})}><option value="">No parent</option>{categories.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select>
+    <input className={inp+' col-span-2'} placeholder="Description" value={catForm.description} onChange={e=>setCatForm({...catForm,description:e.target.value})}/></div>
+    <button onClick={createCategory} className="mt-3 bg-orange-500 text-white px-5 py-2.5 rounded-lg font-semibold">Create category</button></div>
+    <div className={card}>{categories.map(c=><p key={c.id} className="flex justify-between py-2 border-b"><span><b>{c.name}</b>{c.parent?' · under '+c.parent:''} <small className="text-stone-500">{c.slug}</small></span><span>{c.products} products</span></p>)}</div></div>}
    {page==='Customers'&&<div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Customer</th><th>Phone</th><th>District</th><th>Orders</th><th>Spent</th></tr></thead>
     <tbody>{customers.map((c,i)=><tr key={i} className="border-b"><td className="p-3">{c.customer_name}</td><td>{c.customer_phone}</td><td>{c.district}</td><td>{c.orders}</td><td>{taka(c.spent_paisa)}</td></tr>)}</tbody></table></div>}
    {page==='Discounts'&&<div className="space-y-4"><div className={card+' max-w-2xl'}><h3 className="font-bold mb-3">Create coupon</h3><div className="grid grid-cols-3 gap-3">

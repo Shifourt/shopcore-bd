@@ -75,3 +75,17 @@ def update_order_status(request,order_number):
     if new not in dict(Order._meta.get_field('status').choices):return Response({'detail':'Bad status'},status=400)
     old=order.status;order.status=new;order.save();OrderStatusHistory.objects.create(order=order,from_status=old,to_status=new,note='Admin update')
     return Response({'order_number':order.order_number,'status':order.status})
+
+@api_view(['GET','POST'])
+@permission_classes([IsAuthenticated])
+def categories(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    if request.method=='POST':
+        name=(request.data.get('name') or '').strip()
+        if not name:return Response({'detail':'Name required'},status=400)
+        parent=None
+        if request.data.get('parent'):parent=Category.objects.filter(store=store,name=request.data['parent']).first()
+        c,_=Category.objects.get_or_create(store=store,slug=slugify(name),defaults={'name':name,'parent':parent,'description':request.data.get('description','')})
+        return Response({'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else ''},status=201)
+    return Response([{'id':str(c.id),'name':c.name,'slug':c.slug,'parent':c.parent.name if c.parent else '', 'products':c.products.count()} for c in Category.objects.filter(store=store).select_related('parent')])
