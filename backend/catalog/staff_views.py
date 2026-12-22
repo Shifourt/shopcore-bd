@@ -208,3 +208,22 @@ def inventory(request):
         if b.status in ('EXPIRED','QUARANTINED'):alert=b.status
         rows.append({'product':b.variant.product.name,'sku':b.variant.sku,'batch':b.batch_code,'on_hand':b.quantity_on_hand,'reserved':b.quantity_reserved,'available':avail,'expiry':str(b.expiry_date) if b.expiry_date else '','status':b.status,'alert':alert})
     return Response(rows)
+
+@api_view(['GET','PATCH'])
+@permission_classes([IsAuthenticated])
+def store_settings(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from core.models import Store,StoreSetting
+    from orders.models import ShippingZone
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    cfg,_=StoreSetting.objects.get_or_create(store=store)
+    if request.method=='PATCH':
+        d=request.data
+        if d.get('store_name'):store.name=d['store_name'];store.save()
+        for f in ['reservation_ttl_minutes','near_expiry_warning_days','min_sellable_shelf_life_days','return_window_days']:
+            if d.get(f) not in (None,''):setattr(cfg,f,int(d[f]))
+        cfg.save()
+        for z in d.get('shipping_zones') or []:
+            ShippingZone.objects.update_or_create(store=store,name=z['name'],defaults={'districts':z.get('districts') or [],'charge_paisa':int(round(float(z.get('charge_bdt') or 0)*100)),'free_above_paisa':int(round(float(z['free_above_bdt'])*100)) if z.get('free_above_bdt') else None,'is_active':True})
+    zones=[{'name':z.name,'districts':z.districts,'charge_bdt':z.charge_paisa/100,'free_above_bdt':z.free_above_paisa/100 if z.free_above_paisa else ''} for z in ShippingZone.objects.filter(store=store)]
+    return Response({'store_name':store.name,'timezone':cfg.timezone,'currency':cfg.currency,'reservation_ttl_minutes':cfg.reservation_ttl_minutes,'near_expiry_warning_days':cfg.near_expiry_warning_days,'min_sellable_shelf_life_days':cfg.min_sellable_shelf_life_days,'return_window_days':cfg.return_window_days,'shipping_zones':zones})

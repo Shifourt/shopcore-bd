@@ -8,7 +8,7 @@ urlpatterns = [
     path('products/<slug:slug>/', ProductDetailView.as_view(), name='product-detail'),
 ]
 
-from .staff_views import dashboard,create_product,coupons,customers,update_order_status,categories,update_product,archive_product,upload_image,brands,category_detail,brand_detail,inventory
+from .staff_views import dashboard,create_product,coupons,customers,update_order_status,categories,update_product,archive_product,upload_image,brands,category_detail,brand_detail,inventory,store_settings
 urlpatterns+=[path('staff/dashboard/',dashboard),path('staff/products/',create_product),path('staff/coupons/',coupons),path('staff/customers/',customers),path('staff/orders/<str:order_number>/status/',update_order_status)]
 
 urlpatterns+=[path('staff/categories/',categories)]
@@ -20,3 +20,5 @@ urlpatterns+=[path('staff/products/<slug:slug>/archive/',archive_product),path('
 urlpatterns+=[path('staff/brands/',brands),path('staff/brands/<slug:slug>/',brand_detail),path('staff/categories/<slug:slug>/',category_detail)]
 
 urlpatterns+=[path('staff/inventory/',inventory)]
+
+urlpatterns+=[path('staff/settings/',store_settings)]
