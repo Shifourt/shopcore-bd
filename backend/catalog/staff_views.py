@@ -271,3 +271,24 @@ def check_payment(request,tran_id):
     if not t.gateway_val_id:return Response({'tran_id':t.tran_id,'status':t.status,'note':'No validation id yet — customer may not have finished payment'})
     handle_sslcommerz_callback({'tran_id':t.tran_id,'val_id':t.gateway_val_id},event_type='MANUAL_CHECK')
     t.refresh_from_db();return Response({'tran_id':t.tran_id,'status':t.status})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def staff_users(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from django.contrib.auth import get_user_model
+    return Response([{'email':u.email,'name':u.full_name,'role':u.role,'is_active':u.is_active} for u in get_user_model().objects.filter(role__in=['OWNER','ADMIN','MANAGER','STAFF']).order_by('email')])
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def audit_logs(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from core.models import AuditLog
+    return Response([{'actor':a.actor_label,'action':a.action,'entity':a.entity_type,'entity_id':a.entity_id,'created_at':str(a.created_at)} for a in AuditLog.objects.order_by('-created_at')[:100]])
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def delete_coupon(request,code):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from orders.models import Coupon
+    c=get_object_or_404(Coupon,code=code);c.delete();return Response({'deleted':code})
