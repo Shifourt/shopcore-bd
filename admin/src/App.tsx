@@ -43,7 +43,11 @@ export default function App(){
   <main className="flex-1 p-8 overflow-x-auto"><div className="flex items-center justify-between mb-6"><h2 className="text-3xl font-bold">{page}</h2>
    </div>
    {msg&&<p className="mb-4 bg-orange-100 text-orange-800 px-4 py-2 rounded-lg">{msg}</p>}
-   {page==='Dashboard'&&dash&&<div className="space-y-4"><div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+   {page==='Dashboard'&&dash&&<div className="space-y-4">{dash&&<div className="grid lg:grid-cols-3 gap-4 mb-4"><div className={card+' lg:col-span-2'}><b>Revenue last 14 days</b>
+    <div className="flex items-end gap-1 h-36 mt-3">{(dash.sales_series||[]).map((d:Any)=><div key={d.date} className="flex-1 flex flex-col items-center gap-1"><span className="text-[10px] text-stone-500">{d.sales_paisa?taka(d.sales_paisa):''}</span><div className="w-full bg-orange-500 rounded-t" style={{height:Math.max(4,(d.sales_paisa/Math.max(1,...(dash.sales_series||[]).map((x:Any)=>x.sales_paisa)))*110)+'px'}} title={d.date}/><span className="text-[10px] text-stone-400">{d.date.slice(5)}</span></div>)}</div></div>
+    <div className={card}><b>Top categories</b>{(dash.categories||[]).map((c:Any)=><div key={c.name} className="mt-2"><div className="flex justify-between text-sm"><span>{c.name}</span><span>{c.products}</span></div><div className="h-2 bg-orange-100 rounded"><div className="h-2 bg-orange-500 rounded" style={{width:Math.min(100,c.products*25)+'%'}}/></div></div>)}
+    <p className="text-sm mt-3">Pending orders: <b>{dash.pending_orders}</b></p><p className="text-sm">COD {dash.cod_orders} · Online {dash.online_orders}</p></div></div>}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
     {[['Total sales (paid)',taka(dash.total_sales_paisa)],['Orders',dash.total_orders],['Pending orders',dash.pending_orders],['Products',dash.products],['Customers',dash.customers],['COD orders',dash.cod_orders],['Online orders',dash.online_orders]].map(([k,v])=>
      <div key={k} className={card}><p className="text-stone-500 text-sm">{k}</p><b className="text-3xl">{v}</b></div>)}</div>
     <div className="grid lg:grid-cols-2 gap-4"><div className={card}><h3 className="font-bold mb-3">Top categories</h3>

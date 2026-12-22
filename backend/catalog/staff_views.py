@@ -1,4 +1,7 @@
 from django.db.models import Count,Sum
+from django.db.models.functions import TruncDate
+from django.utils import timezone
+from datetime import timedelta
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from rest_framework.decorators import api_view,permission_classes
@@ -36,7 +39,7 @@ def dashboard(request):
       'products':Product.objects.count(),'customers':orders.values('customer_phone').distinct().count(),
       'cod_orders':orders.filter(payment_method='COD').count(),'online_orders':orders.filter(payment_method='ONLINE').count(),
       'categories':[{'name':c.name,'products':c.product_count} for c in cats],
-      'recent_orders':[{'order_number':o.order_number,'customer_name':o.customer_name,'status':o.status,'payment_method':o.payment_method,'payment_status':o.payment_status,'total_paisa':o.total_paisa} for o in recent]})
+      'sales_series':[{'date':str((timezone.localdate()-timedelta(days=i))),'sales_paisa':Order.objects.filter(payment_status='PAID',created_at__date=timezone.localdate()-timedelta(days=i)).aggregate(v=Sum('total_paisa'))['v'] or 0,'orders':Order.objects.filter(created_at__date=timezone.localdate()-timedelta(days=i)).count()} for i in range(13,-1,-1)],'recent_orders':[{'order_number':o.order_number,'customer_name':o.customer_name,'status':o.status,'payment_method':o.payment_method,'payment_status':o.payment_status,'total_paisa':o.total_paisa} for o in recent]})
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
