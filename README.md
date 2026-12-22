@@ -2,7 +2,7 @@
 
 **ShopCore BD** is a single-store-first, SaaS-ready e-commerce platform designed for Bangladesh retail, starting with a **Fashion & Cosmetics** demo store.
 
-> **Current Phase:** Phase 8 complete — dashboard revenue charts, editable settings and shipping zones, Meta/SSLCommerz integration forms, payments page with status check. Next: storefront design or real-store configuration.
+> **Current Phase:** Phase 10 complete — Baksho-inspired bilingual (English/Bangla) storefront, mobile app bottom nav, product cards, sticky buy bar, cart delivery summary, real order tracking, category filters, FAQ. Next: real-store configuration.
 
 ## Core Principles
 
