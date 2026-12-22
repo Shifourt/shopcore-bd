@@ -18,7 +18,7 @@ export default function Home(){
   <header className="sticky top-0 z-10 bg-[#fff6ed]/95 backdrop-blur border-b border-orange-100">
    <div className="mx-auto max-w-6xl px-4 py-4 flex items-center justify-between gap-3">
     <Link href="/" className="text-2xl font-extrabold">ShopCore<span className="text-orange-500"> BD</span></Link>
-    <nav className="hidden sm:flex gap-6 text-sm font-bold uppercase tracking-widest"><a href="#shop">{t.shop}</a><a href="#categories">{t.cats}</a><a href="#trust">{t.why}</a></nav>
+    <nav className="hidden sm:flex gap-6 text-sm font-bold uppercase tracking-widest"><a href="/shop">{t.shop}</a><a href="#categories">{t.cats}</a><a href="#trust">{t.why}</a></nav>
     <div className="flex gap-2">
      <button onClick={toggle} className="border border-orange-200 bg-white px-4 py-2.5 rounded-full font-bold">{lang==='en'?'বাংলা':'English'}</button>
      <Link href="/cart" className="hidden sm:block bg-[#111827] text-white px-5 py-2.5 rounded-full font-bold hover:bg-orange-500">{t.cart}</Link>
@@ -32,7 +32,7 @@ export default function Home(){
      <div className="flex items-center gap-2"><div className="w-8 h-px bg-orange-500"/><span className="text-xs font-bold text-orange-600 tracking-widest">{t.kicker}</span></div>
      <h1 className="text-5xl md:text-7xl font-extrabold leading-[1.05] tracking-tight mt-4">{t.h1a}<br/><span className="italic text-orange-500">{t.h1b}</span></h1>
      <p className="text-stone-600 text-lg mt-5 max-w-md">{t.sub}</p>
-     <a href="#shop" className="inline-block mt-7 bg-[#111827] text-white px-10 py-4 rounded-2xl font-black hover:bg-orange-500">{t.cta} →</a>
+     <a href="/shop" className="inline-block mt-7 bg-[#111827] text-white px-10 py-4 rounded-2xl font-black hover:bg-orange-500">{t.cta} →</a>
     </div>
     <div className="rounded-[48px] bg-gradient-to-br from-orange-400 to-rose-400 min-h-80 flex items-end p-8 text-white shadow-2xl">
      <div><p className="text-sm font-bold tracking-widest">{t.offer}</p><p className="text-4xl font-extrabold mt-1">{t.off}</p><p className="mt-2">{t.code} <b>WELCOME10</b> {t.checkout}</p></div>
@@ -40,7 +40,7 @@ export default function Home(){
    </div>
   </section>
   <section id="categories" className="mx-auto max-w-6xl px-4 pb-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-   {['Fashion','Dresses','Cosmetics','Skincare'].map(c=><a key={c} href="#shop" className="bg-white rounded-2xl border border-orange-100 p-6 text-center font-bold shadow-sm">{c}</a>)}
+   {['Fashion','Dresses','Cosmetics','Skincare'].map(c=><a key={c} href="/shop" className="bg-white rounded-2xl border border-orange-100 p-6 text-center font-bold shadow-sm">{c}</a>)}
   </section>
   <section id="shop" className="mx-auto max-w-6xl px-4 py-10"><h2 className="text-3xl font-extrabold mb-6">{t.products}</h2><ProductGrid/></section>
   <section id="trust" className="mx-auto max-w-6xl px-4 pb-14 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
@@ -52,7 +52,7 @@ export default function Home(){
    <div className="text-sm grid gap-2"><b className="text-white">Payments</b><span>Cash on Delivery</span><span>bKash · Nagad · Cards via SSLCommerz</span></div>
   </div></footer>
   <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-orange-100 grid grid-cols-4 text-center text-xs font-bold py-2">
-   <Link href="/" className="py-1">⌂<br/>{t.home}</Link><a href="#shop" className="py-1">▦<br/>{t.shop}</a><Link href="/cart" className="py-1">🛒<br/>{t.cart}</Link><Link href="/track-order" className="py-1">◎<br/>{t.track}</Link>
+   <Link href="/" className="py-1">⌂<br/>{t.home}</Link><a href="/shop" className="py-1">▦<br/>{t.shop}</a><Link href="/cart" className="py-1">🛒<br/>{t.cart}</Link><Link href="/track-order" className="py-1">◎<br/>{t.track}</Link>
   </nav>
  </main>;
 }
