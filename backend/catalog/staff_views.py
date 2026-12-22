@@ -227,3 +227,27 @@ def store_settings(request):
             ShippingZone.objects.update_or_create(store=store,name=z['name'],defaults={'districts':z.get('districts') or [],'charge_paisa':int(round(float(z.get('charge_bdt') or 0)*100)),'free_above_paisa':int(round(float(z['free_above_bdt'])*100)) if z.get('free_above_bdt') else None,'is_active':True})
     zones=[{'name':z.name,'districts':z.districts,'charge_bdt':z.charge_paisa/100,'free_above_bdt':z.free_above_paisa/100 if z.free_above_paisa else ''} for z in ShippingZone.objects.filter(store=store)]
     return Response({'store_name':store.name,'timezone':cfg.timezone,'currency':cfg.currency,'reservation_ttl_minutes':cfg.reservation_ttl_minutes,'near_expiry_warning_days':cfg.near_expiry_warning_days,'min_sellable_shelf_life_days':cfg.min_sellable_shelf_life_days,'return_window_days':cfg.return_window_days,'shipping_zones':zones})
+
+@api_view(['GET','PATCH'])
+@permission_classes([IsAuthenticated])
+def integrations(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from core.models import Store
+    from marketing.models import MetaConfig
+    from payments.models import GatewayConfig
+    import os
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    meta,_=MetaConfig.objects.get_or_create(store=store)
+    gw,_=GatewayConfig.objects.get_or_create(store=store,provider='SSLCOMMERZ')
+    if request.method=='PATCH':
+        d=request.data
+        if 'pixel_id' in d:meta.pixel_id=d['pixel_id'].strip()
+        if 'test_event_code' in d:meta.test_event_code=d['test_event_code'].strip()
+        if 'domain_verification' in d:meta.domain_verification=d['domain_verification'].strip()
+        if 'meta_enabled' in d:meta.is_enabled=bool(d['meta_enabled'])
+        meta.save()
+        if 'merchant_id' in d:gw.merchant_id=d['merchant_id'].strip()
+        if d.get('mode') in ('SANDBOX','LIVE'):gw.mode=d['mode']
+        if 'gateway_enabled' in d:gw.is_enabled=bool(d['gateway_enabled'])
+        gw.save()
+    return Response({'pixel_id':meta.pixel_id,'test_event_code':meta.test_event_code,'domain_verification':meta.domain_verification,'meta_enabled':meta.is_enabled,'meta_token_set':bool(os.environ.get(meta.access_token_env_var)),'merchant_id':gw.merchant_id,'mode':gw.mode,'gateway_enabled':gw.is_enabled,'gateway_secret_set':bool(os.environ.get(gw.secret_env_var)),'catalog_feed':'/api/v1/marketing/catalog.csv'})
