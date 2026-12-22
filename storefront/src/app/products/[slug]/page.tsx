@@ -1,44 +1,56 @@
-'use client';
+"use client";
 import Link from 'next/link';
-import { Suspense, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { getProduct, taka, type Product } from '@/lib/catalog';
-import { addToCart } from '@/lib/cart';
-
-function ProductDetail() {
-  const slug = String(useParams().slug || '');
-  const [product, setProduct] = useState<Product | null>(null);
-  const [selected, setSelected] = useState(0);
-  const [error, setError] = useState('');
-  useEffect(() => { getProduct(slug).then(setProduct).catch(() => setError('Product not found or API offline.')); }, [slug]);
-  if (error) return <main className="mx-auto max-w-4xl p-10"><Link href="/" className="text-rose-700">← Back</Link><p className="mt-6">{error}</p></main>;
-  if (!product) return <main className="p-10">Loading…</main>;
-  const v = product.variants[selected];
-  return (
-    <main className="mx-auto grid text-stone-900 max-w-6xl gap-10 px-6 py-10 md:grid-cols-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={product.images[0]?.image_url} alt={product.name} className="aspect-[4/5] w-full rounded-3xl object-cover" />
-      <section>
-        <Link href="/" className="text-rose-700">← Continue shopping</Link>
-        <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-stone-500">{product.category?.name} · {product.brand?.name}</p>
-        <h1 className="mt-2 text-4xl font-bold">{product.name}</h1>
-        <p className="mt-4 text-stone-600">{product.description}</p>
-        {v && <p className="mt-6 text-3xl font-bold">{taka(v.price_paisa)} {v.compare_at_price_paisa && <span className="text-lg font-normal text-stone-400 line-through">{taka(v.compare_at_price_paisa)}</span>}</p>}
-        <div className="mt-6 flex flex-wrap gap-2">
-          {product.variants.map((item, i) => <button key={item.id} onClick={() => setSelected(i)} className={`rounded-full border px-4 py-2 text-stone-900 ${i === selected ? 'border-rose-600 bg-rose-600 text-white' : 'bg-white'}`}>{item.name || item.sku}</button>)}
-        </div>
-        <dl className="mt-8 space-y-2 rounded-3xl bg-stone-100 p-5 text-sm">
-          {Object.entries(product.attributes).map(([k, val]) => <div key={k} className="flex justify-between gap-4"><dt className="capitalize text-stone-500">{k.replaceAll('_', ' ')}</dt><dd className="text-right font-medium">{val}</dd></div>)}
-          <div className="flex justify-between"><dt className="text-stone-500">Return</dt><dd className="font-medium">{product.is_returnable ? 'Returnable' : 'Opened item not returnable'}</dd></div>
-          {v && <div className="flex justify-between"><dt className="text-stone-500">SKU</dt><dd className="font-medium">{v.sku}</dd></div>}
-        </dl>
-        {v && <button onClick={() => { addToCart({ variant_id: v.id, product_name: product.name, variant_name: v.name, sku: v.sku, price_paisa: v.price_paisa, image_url: product.images[0]?.image_url || '' }); window.location.href = '/cart'; }} className="mt-8 w-full rounded-full bg-stone-900 py-4 font-semibold text-white">Add to cart</button>}
-        <p className="mt-3 text-center text-sm text-stone-500">Cash on delivery · bKash · Nagad · Nationwide courier</p>
-      </section>
-    </main>
-  );
+import {Suspense,useEffect,useState} from 'react';
+import {useParams} from 'next/navigation';
+import {getProduct,taka,type Product} from '@/lib/catalog';
+import {addToCart} from '@/lib/cart';
+function Detail(){
+ const slug=String(useParams().slug||'');
+ const[product,setProduct]=useState<Product|null>(null);
+ const[selected,setSelected]=useState(0);
+ const[qty,setQty]=useState(1);
+ const[msg,setMsg]=useState('');
+ const[bn,setBn]=useState(false);
+ useEffect(()=>{setBn(localStorage.getItem('shopcore-lang')==='bn');getProduct(slug).then(setProduct).catch(()=>setMsg('Product not found or API offline.'))},[slug]);
+ if(!product)return <main className="min-h-screen bg-[#fff6ed] p-10 text-[#111827]">{msg||'Loading…'}</main>;
+ const v=product.variants[selected];
+ const add=(go:boolean)=>{if(!v)return;for(let i=0;i<qty;i++)addToCart({variant_id:v.id,product_name:product.name,variant_name:v.name,sku:v.sku,price_paisa:v.price_paisa,image_url:product.images[0]?.image_url||''});if(go)window.location.href='/cart';else setMsg(bn?'কার্টে যোগ হয়েছে ✓':'Added to cart ✓')};
+ return <main className="min-h-screen bg-[#fff6ed] text-[#111827] pb-36 sm:pb-10">
+  <div className="mx-auto max-w-6xl px-4 py-6 grid md:grid-cols-2 gap-10">
+   <div className="relative">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={product.images[0]?.image_url} alt={product.name} className="aspect-[4/5] w-full rounded-[32px] object-cover border border-orange-100"/>
+    <span className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2 py-1 bg-white/90 rounded-lg text-[10px] font-black uppercase tracking-widest"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"/>{bn?'স্টক আছে':'In stock'}</span>
+   </div>
+   <section>
+    <Link href="/" className="text-orange-600 font-bold">← {bn?'কেনাকাটা চালিয়ে যান':'Continue shopping'}</Link>
+    <p className="mt-5 text-xs font-bold uppercase tracking-widest text-stone-400">{product.category?.name}{product.brand?.name?' · '+product.brand.name:''}</p>
+    <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{product.name}</h1>
+    <p className="mt-4 text-stone-600 leading-relaxed">{product.description}</p>
+    {v&&<p className="mt-6 text-3xl font-black">{taka(v.price_paisa)} {v.compare_at_price_paisa&&<span className="text-lg font-normal text-stone-400 line-through">{taka(v.compare_at_price_paisa)}</span>}</p>}
+    <p className="mt-5 text-sm font-bold">{bn?'অপশন বেছে নিন':'Choose option'}</p>
+    <div className="mt-2 flex flex-wrap gap-2">{product.variants.map((item,i)=><button key={item.id} onClick={()=>setSelected(i)} className={`rounded-full border px-4 py-2 font-semibold ${i===selected?'border-[#111827] bg-[#111827] text-white':'bg-white border-orange-200'}`}>{item.name||item.sku}</button>)}</div>
+    <div className="mt-5 flex items-center gap-3"><span className="text-sm font-bold">{bn?'পরিমাণ':'Quantity'}</span>
+     <button onClick={()=>setQty(Math.max(1,qty-1))} className="w-9 h-9 rounded-full bg-white border border-orange-200 font-black">−</button><b>{qty}</b>
+     <button onClick={()=>setQty(qty+1)} className="w-9 h-9 rounded-full bg-white border border-orange-200 font-black">+</button></div>
+    <div className="mt-6 hidden sm:grid grid-cols-2 gap-3">
+     <button onClick={()=>add(false)} className="rounded-2xl border-2 border-[#111827] py-4 font-black">{bn?'কার্টে যোগ করুন':'Add to cart'}</button>
+     <button onClick={()=>add(true)} className="rounded-2xl bg-orange-500 text-white py-4 font-black">{bn?'এখনই কিনুন':'Buy now'}</button>
+    </div>
+    {msg&&<p className="mt-3 font-bold text-emerald-600">{msg}</p>}
+    <div className="mt-7 bg-white rounded-3xl border border-orange-100 p-5 grid gap-3 text-sm">
+     <p>🚚 <b>{bn?'ডেলিভারি':'Delivery'}:</b> {bn?'ঢাকা ৳৬০ · ঢাকার বাইরে ৳১২০ · ২৪-৪৮ ঘণ্টা':'Dhaka ৳60 · Outside Dhaka ৳120 · 24-48 hours'}</p>
+     <p>💵 <b>{bn?'পেমেন্ট':'Payment'}:</b> {bn?'ক্যাশ অন ডেলিভারি · বিকাশ · নগদ':'Cash on Delivery · bKash · Nagad'}</p>
+     <p>↩️ <b>{bn?'রিটার্ন':'Return'}:</b> {product.is_returnable?(bn?'৭ দিনের মধ্যে রিটার্ন':'7-day return'):(bn?'খোলা পণ্য রিটার্ন হবে না':'Opened item not returnable')}</p>
+     {Object.entries(product.attributes||{}).map(([k,val])=><p key={k} className="flex justify-between"><span className="capitalize text-stone-500">{k.replaceAll('_',' ')}</span><b>{String(val)}</b></p>)}
+     {v&&<p className="flex justify-between"><span className="text-stone-500">SKU</span><b>{v.sku}</b></p>}
+    </div>
+   </section>
+  </div>
+  <div className="sm:hidden fixed bottom-16 inset-x-0 z-20 px-3 grid grid-cols-2 gap-2">
+   <button onClick={()=>add(false)} className="rounded-2xl border-2 border-[#111827] bg-white py-3.5 font-black">{bn?'কার্টে যোগ':'Add to cart'}</button>
+   <button onClick={()=>add(true)} className="rounded-2xl bg-orange-500 text-white py-3.5 font-black">{bn?'এখনই কিনুন':'Buy now'}</button>
+  </div>
+ </main>;
 }
-
-export default function ProductPage() {
-  return <Suspense fallback={<main className="p-10">Loading…</main>}><ProductDetail /></Suspense>;
-}
+export default function ProductPage(){return <Suspense fallback={<main className="p-10">Loading…</main>}><Detail/></Suspense>}
