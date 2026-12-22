@@ -16,7 +16,7 @@ export default function CartPage(){
   try{const res=await fetch(`${API_URL}/checkout/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,idempotency_key:crypto.randomUUID(),items:items.map(i=>({variant_id:i.variant_id,quantity:i.quantity}))})});
   const data=await res.json();if(!res.ok)throw new Error(JSON.stringify(data));
   if(data.payment_url){update([]);window.location.href=data.payment_url;return}
-  update([]);setMsg(bn?`অর্ডার হয়েছে: ${data.order_number} · মোট ${taka(data.total_paisa)} ক্যাশ অন ডেলিভারি`:`Order placed: ${data.order_number} · Total ${taka(data.total_paisa)} cash on delivery`)}
+  update([]);window.location.href=`/checkout/success?order=${encodeURIComponent(data.order_number)}&total=${data.total_paisa}&method=COD`}
   catch(err){setMsg(`Checkout failed: ${err instanceof Error?err.message:'unknown error'}`)}finally{setBusy(false)}}
  const field=(name:keyof typeof form,label:string,required=true)=>(<label className="block text-sm font-semibold">{label}<input required={required} value={form[name]} onChange={e=>setForm({...form,[name]:e.target.value})} className="mt-1 w-full rounded-2xl border border-orange-200 bg-white px-4 py-3 outline-none focus:border-orange-500"/></label>);
  return <main className="min-h-screen bg-[#fff6ed] text-[#111827] pb-24 sm:pb-10"><div className="mx-auto max-w-6xl px-4 py-8">
