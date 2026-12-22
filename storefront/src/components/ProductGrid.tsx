@@ -4,12 +4,13 @@ import {useEffect,useState} from 'react';
 import {getProducts,taka,type Product} from '@/lib/catalog';
 export default function ProductGrid(){
  const[products,setProducts]=useState<Product[]>([]);
- const[q,setQ]=useState('');
+ const[q,setQ]=useState('');const[cat,setCat]=useState('');
  const[state,setState]=useState('Loading products…');
  const[bn,setBn]=useState(false);
  useEffect(()=>{setBn(localStorage.getItem('shopcore-lang')==='bn')},[]);
- useEffect(()=>{const t=setTimeout(()=>{getProducts(q).then(items=>{setProducts(items);setState(items.length?'':(bn?'কোনো পণ্য পাওয়া যায়নি।':'No products found.'))}).catch(()=>setState('API offline. Start Django on port 8000.'))},250);return()=>clearTimeout(t)},[q,bn]);
+ useEffect(()=>{const t=setTimeout(()=>{getProducts(q,cat).then(items=>{setProducts(items);setState(items.length?'':(bn?'কোনো পণ্য পাওয়া যায়নি।':'No products found.'))}).catch(()=>setState('API offline. Start Django on port 8000.'))},250);return()=>clearTimeout(t)},[q,cat,bn]);
  return <section>
+  <div className="flex flex-wrap gap-2 mb-4">{[['',bn?'সব':'All'],['fashion','Fashion'],['dresses','Dresses'],['cosmetics','Cosmetics'],['skincare','Skincare']].map(([slug,label])=><button key={slug} onClick={()=>setCat(slug)} className={`px-4 py-2 rounded-full font-bold border ${cat===slug?'bg-[#111827] text-white border-[#111827]':'bg-white border-orange-200'}`}>{label}</button>)}</div>
   <input value={q} onChange={e=>setQ(e.target.value)} placeholder={bn?'খুঁজুন: ড্রেস, সিরাম…':'Search dress, serum…'} className="w-full max-w-sm rounded-full border border-orange-200 bg-white px-5 py-3 outline-none focus:border-orange-500 mb-6"/>
   {state&&<p className="rounded-2xl bg-white p-5 text-stone-600">{state}</p>}
   <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
