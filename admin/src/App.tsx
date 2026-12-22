@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 const API=import.meta.env.VITE_API_URL||'http://127.0.0.1:8000/api/v1'
 const taka=(p:number)=>'৳'+Math.round((p||0)/100).toLocaleString('en-BD')
-const PAGES=['Dashboard','Orders','Products','Inventory','Categories','Brands','Customers','Discounts','Reports','Integrations','Settings']
+const PAGES=['Dashboard','Orders','Products','Inventory','Payments','Categories','Brands','Customers','Discounts','Reports','Integrations','Settings']
 const STATUSES=['PENDING','CONFIRMED','SHIPPED','DELIVERED','CANCELLED','RETURNED','PAID_OUT_OF_STOCK_REVIEW']
 type Any=Record<string,any>
 export default function App(){
@@ -10,10 +10,10 @@ export default function App(){
  const[dash,setDash]=useState<Any|null>(null);const[products,setProducts]=useState<Any[]>([]);const[orders,setOrders]=useState<Any[]>([])
  const[brands,setBrands]=useState<Any[]>([]);const[brandName,setBrandName]=useState('');const[catEditing,setCatEditing]=useState('');const[customers,setCustomers]=useState<Any[]>([]);const[coupons,setCoupons]=useState<Any[]>([]);const[categories,setCategories]=useState<Any[]>([]);const[catForm,setCatForm]=useState<Any>({name:'',parent:'',description:''})
  const[form,setForm]=useState<Any>({name:'',category:'',brand:'',kind:'FASHION',price_bdt:'',compare_at_bdt:'',stock:'',sku:'',size:'',color:'',image_url:'',description:'',status:'ACTIVE'})
- const[inventory,setInventory]=useState<Any[]>([]);const[orderQuery,setOrderQuery]=useState('');const[orderFilter,setOrderFilter]=useState('ALL');const[selectedOrder,setSelectedOrder]=useState<any>(null);const[editing,setEditing]=useState('');const[variantRows,setVariantRows]=useState<Any[]>([]);const[coupon,setCoupon]=useState<Any>({code:'',kind:'PERCENT',value:10})
+ const[payments,setPayments]=useState<Any[]>([]);const[integrationCfg,setIntegrationCfg]=useState<any>(null);const[storeSettings,setStoreSettings]=useState<any>(null);const[inventory,setInventory]=useState<Any[]>([]);const[orderQuery,setOrderQuery]=useState('');const[orderFilter,setOrderFilter]=useState('ALL');const[selectedOrder,setSelectedOrder]=useState<any>(null);const[editing,setEditing]=useState('');const[variantRows,setVariantRows]=useState<Any[]>([]);const[coupon,setCoupon]=useState<Any>({code:'',kind:'PERCENT',value:10})
  const auth={'Content-Type':'application/json',Authorization:'Token '+token}
  const get=(path:string,set:(d:any)=>void)=>fetch(API+path,{headers:auth}).then(async r=>{if(!r.ok)throw new Error('Load failed: '+path);set(await r.json())}).catch(e=>setMsg(e.message))
- const loadAll=()=>{if(!token)return;get('/staff/dashboard/',setDash);get('/staff/orders/',setOrders);get('/staff/inventory/',setInventory);get('/staff/customers/',setCustomers);get('/staff/coupons/',setCoupons);get('/staff/categories/',setCategories);get('/staff/brands/',setBrands);
+ const loadAll=()=>{if(!token)return;get('/staff/dashboard/',setDash);get('/staff/orders/',setOrders);get('/staff/inventory/',setInventory);get('/staff/settings/',setStoreSettings);get('/staff/integrations/',setIntegrationCfg);get('/staff/payments/',setPayments);get('/staff/customers/',setCustomers);get('/staff/coupons/',setCoupons);get('/staff/categories/',setCategories);get('/staff/brands/',setBrands);
   fetch(API+'/products/').then(r=>r.json()).then(d=>setProducts(Array.isArray(d)?d:d.results||[])).catch(()=>{})}
  useEffect(loadAll,[token])
  const login=async()=>{const r=await fetch(API+'/auth/staff-login/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Login failed');return}localStorage.setItem('staff-token',d.token);setToken(d.token);setMsg('Logged in as '+d.email)}
@@ -21,6 +21,9 @@ export default function App(){
  const startEdit=(p:Any)=>{const v=p.variants?.[0]||{};setEditing(p.slug);setForm({name:p.name,category:p.category?.name||'',brand:p.brand?.name||'',kind:p.kind,price_bdt:v.price_paisa?v.price_paisa/100:'',compare_at_bdt:v.compare_at_price_paisa?v.compare_at_price_paisa/100:'',stock:'',sku:v.sku||'',size:'',color:'',image_url:p.images?.[0]?.image_url||'',description:p.description||'',status:p.status});setVariantRows((p.variants||[]).slice(1).map((v:Any)=>({sku:v.sku,name:v.name,size:v.options?.size||'',color:v.options?.color||'',price_bdt:v.price_paisa/100,stock:''})));setPage('Create Product')}
  const archiveProduct=async(p:Any)=>{if(!confirm('Archive '+p.name+'?'))return;await fetch(API+'/staff/products/'+p.slug+'/archive/',{method:'POST',headers:auth});setMsg('Archived: '+p.name);loadAll()}
  const uploadImage=async(file:File)=>{const fd=new FormData();fd.append('file',file);const r=await fetch(API+'/staff/upload-image/',{method:'POST',headers:{Authorization:'Token '+token},body:fd});const d=await r.json();if(r.ok){setForm({...form,image_url:d.url});setMsg('Image uploaded')}else setMsg('Upload failed')}
+ const checkPayment=async(tran:string)=>{const r=await fetch(API+'/staff/payments/'+tran+'/check/',{method:'POST',headers:auth});const d=await r.json();setMsg(tran+': '+d.status+(d.note?' — '+d.note:''));loadAll()}
+ const saveIntegrations=async()=>{const r=await fetch(API+'/staff/integrations/',{method:'PATCH',headers:auth,body:JSON.stringify(integrationCfg)});setIntegrationCfg(await r.json());setMsg('Integrations saved')}
+ const saveSettings=async()=>{const r=await fetch(API+'/staff/settings/',{method:'PATCH',headers:auth,body:JSON.stringify(storeSettings)});const d=await r.json();setStoreSettings(d);setMsg('Settings saved')}
  const createProduct=async()=>{const r=await fetch(API+(editing?'/staff/products/'+editing+'/':'/staff/products/'),{method:editing?'PATCH':'POST',headers:auth,body:JSON.stringify({...form,variants:variantRows})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Create failed');return}setMsg((editing?'Updated: ':'Created: ')+d.name);setEditing('');setPage('Products');loadAll()}
  const createCategory=async()=>{const r=await fetch(API+(catEditing?'/staff/categories/'+catEditing+'/':'/staff/categories/'),{method:catEditing?'PATCH':'POST',headers:auth,body:JSON.stringify(catForm)});const d=await r.json();if(!r.ok){setMsg(d.detail||'Category failed');return}setMsg('Category saved: '+d.name);setCatForm({name:'',parent:'',description:''});setCatEditing('');loadAll()}
  const createBrand=async()=>{const r=await fetch(API+'/staff/brands/',{method:'POST',headers:auth,body:JSON.stringify({name:brandName})});const d=await r.json();if(!r.ok){setMsg(d.detail||'Brand failed');return}setMsg('Brand saved: '+d.name);setBrandName('');loadAll()}
@@ -43,7 +46,11 @@ export default function App(){
   <main className="flex-1 p-8 overflow-x-auto"><div className="flex items-center justify-between mb-6"><h2 className="text-3xl font-bold">{page}</h2>
    </div>
    {msg&&<p className="mb-4 bg-orange-100 text-orange-800 px-4 py-2 rounded-lg">{msg}</p>}
-   {page==='Dashboard'&&dash&&<div className="space-y-4"><div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+   {page==='Dashboard'&&dash&&<div className="space-y-4">{dash&&<div className="grid lg:grid-cols-3 gap-4 mb-4"><div className={card+' lg:col-span-2'}><b>Revenue last 14 days</b>
+    <div className="flex items-end gap-1 h-36 mt-3">{(dash.sales_series||[]).map((d:Any)=><div key={d.date} className="flex-1 flex flex-col items-center gap-1"><span className="text-[10px] text-stone-500">{d.sales_paisa?taka(d.sales_paisa):''}</span><div className="w-full bg-orange-500 rounded-t" style={{height:Math.max(4,(d.sales_paisa/Math.max(1,...(dash.sales_series||[]).map((x:Any)=>x.sales_paisa)))*110)+'px'}} title={d.date}/><span className="text-[10px] text-stone-400">{d.date.slice(5)}</span></div>)}</div></div>
+    <div className={card}><b>Top categories</b>{(dash.categories||[]).map((c:Any)=><div key={c.name} className="mt-2"><div className="flex justify-between text-sm"><span>{c.name}</span><span>{c.products}</span></div><div className="h-2 bg-orange-100 rounded"><div className="h-2 bg-orange-500 rounded" style={{width:Math.min(100,c.products*25)+'%'}}/></div></div>)}
+    <p className="text-sm mt-3">Pending orders: <b>{dash.pending_orders}</b></p><p className="text-sm">COD {dash.cod_orders} · Online {dash.online_orders}</p></div></div>}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
     {[['Total sales (paid)',taka(dash.total_sales_paisa)],['Orders',dash.total_orders],['Pending orders',dash.pending_orders],['Products',dash.products],['Customers',dash.customers],['COD orders',dash.cod_orders],['Online orders',dash.online_orders]].map(([k,v])=>
      <div key={k} className={card}><p className="text-stone-500 text-sm">{k}</p><b className="text-3xl">{v}</b></div>)}</div>
     <div className="grid lg:grid-cols-2 gap-4"><div className={card}><h3 className="font-bold mb-3">Top categories</h3>
@@ -87,6 +94,9 @@ export default function App(){
    {page==='Inventory'&&<div className={card}><div className="flex gap-3 mb-3"><span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm">Low stock: {inventory.filter((x:Any)=>x.alert==='LOW_STOCK').length}</span><span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-sm">Expiry soon: {inventory.filter((x:Any)=>x.alert==='EXPIRY_SOON').length}</span><span className="bg-stone-200 px-3 py-1 rounded-full text-sm">Batches: {inventory.length}</span></div>
     <table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Product</th><th>SKU</th><th>Batch</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Expiry</th><th>Status</th><th>Alert</th></tr></thead>
     <tbody>{inventory.map((x:Any,i:number)=><tr key={i} className="border-b"><td className="p-3 font-medium">{x.product}</td><td>{x.sku}</td><td>{x.batch}</td><td>{x.on_hand}</td><td>{x.reserved}</td><td>{x.available}</td><td>{x.expiry||'-'}</td><td>{x.status}</td><td>{x.alert&&<span className="bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-xs">{x.alert}</span>}</td></tr>)}</tbody></table></div>}
+    {page==='Payments'&&<div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Transaction</th><th>Order</th><th>Provider</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>{payments.map((t:Any)=><tr key={t.tran_id} className="border-b"><td className="p-3 font-medium">{t.tran_id}</td><td>{t.order}</td><td>{t.provider}</td><td>{taka(t.amount_paisa)}</td><td>{t.status}</td><td>{t.status!=='PAID'&&<button onClick={()=>checkPayment(t.tran_id)} className="text-orange-600 font-semibold">Check status</button>}</td></tr>)}</tbody></table>
+    {!payments.length&&<p className="text-stone-500">No online payments yet.</p>}</div>}
     {page==='Customers'&&<div className={card}><table className="w-full text-left"><thead><tr className="border-b text-stone-500"><th className="p-3">Customer</th><th>Phone</th><th>District</th><th>Orders</th><th>Spent</th></tr></thead>
     <tbody>{customers.map((c,i)=><tr key={i} className="border-b"><td className="p-3">{c.customer_name}</td><td>{c.customer_phone}</td><td>{c.district}</td><td>{c.orders}</td><td>{taka(c.spent_paisa)}</td></tr>)}</tbody></table></div>}
    {page==='Discounts'&&<div className="space-y-4"><div className={card+' max-w-2xl'}><h3 className="font-bold mb-3">Create coupon</h3><div className="grid grid-cols-3 gap-3">
@@ -100,10 +110,27 @@ export default function App(){
     <p className="flex justify-between py-1"><span>COD orders</span><b>{dash.cod_orders}</b></p>
     <p className="flex justify-between py-1"><span>Online orders</span><b>{dash.online_orders}</b></p></div>
     <div className={card}><h3 className="font-bold mb-3">Categories</h3>{(dash.categories||[]).map((c:Any)=><p key={c.name} className="flex justify-between py-1"><span>{c.name}</span><b>{c.products}</b></p>)}</div></div>}
-   {page==='Integrations'&&<div className="grid lg:grid-cols-2 gap-4">
-    <div className={card}><h3 className="font-bold">SSLCommerz</h3><p className="text-stone-500 mt-2">Sandbox proven. Live store ID + password go in server .env only, never in this page.</p></div>
-    <div className={card}><h3 className="font-bold">Meta Pixel + CAPI</h3><p className="text-stone-500 mt-2">Pixel loader, CAPI Purchase and catalog feed built. Needs your real Pixel ID + token to prove live.</p></div></div>}
-   {page==='Settings'&&<div className={card+' max-w-2xl'}><h3 className="font-bold mb-2">Store settings</h3>
-    <p className="text-stone-500">Currency BDT · Timezone Asia/Dhaka · Reservation 15 min · Return window 7 days. Editable settings form is a later slice; secrets stay in server .env.</p></div>}
-  </main></div>
+   {page==='Integrations'&&integrationCfg&&<div className="grid lg:grid-cols-2 gap-4">
+    <div className={card}><b>Meta</b><div className="grid gap-3 mt-3">
+    <label className="text-sm">Pixel ID<input className={inp} value={integrationCfg.pixel_id} onChange={e=>setIntegrationCfg({...integrationCfg,pixel_id:e.target.value})}/></label>
+    <label className="text-sm">Test event code<input className={inp} value={integrationCfg.test_event_code} onChange={e=>setIntegrationCfg({...integrationCfg,test_event_code:e.target.value})}/></label>
+    <label className="text-sm">Domain verification<input className={inp} value={integrationCfg.domain_verification} onChange={e=>setIntegrationCfg({...integrationCfg,domain_verification:e.target.value})}/></label>
+    <label className="text-sm flex gap-2"><input type="checkbox" checked={integrationCfg.meta_enabled} onChange={e=>setIntegrationCfg({...integrationCfg,meta_enabled:e.target.checked})}/> Enabled</label>
+    <p className="text-sm">CAPI token in server .env: <b>{integrationCfg.meta_token_set?'set':'not set'}</b></p>
+    <p className="text-sm">Catalog feed: {integrationCfg.catalog_feed}</p></div></div>
+    <div className={card}><b>SSLCommerz</b><div className="grid gap-3 mt-3">
+    <label className="text-sm">Store ID<input className={inp} value={integrationCfg.merchant_id} onChange={e=>setIntegrationCfg({...integrationCfg,merchant_id:e.target.value})}/></label>
+    <label className="text-sm">Mode<select className={inp} value={integrationCfg.mode} onChange={e=>setIntegrationCfg({...integrationCfg,mode:e.target.value})}><option>SANDBOX</option><option>LIVE</option></select></label>
+    <label className="text-sm flex gap-2"><input type="checkbox" checked={integrationCfg.gateway_enabled} onChange={e=>setIntegrationCfg({...integrationCfg,gateway_enabled:e.target.checked})}/> Enabled</label>
+    <p className="text-sm">Store password in server .env: <b>{integrationCfg.gateway_secret_set?'set':'not set'}</b></p>
+    <p className="text-sm text-stone-500">Secrets never entered here.</p></div></div>
+    <button onClick={saveIntegrations} className="bg-orange-500 text-white px-5 py-2.5 rounded-lg font-semibold w-fit">Save integrations</button></div>}
+    {page==='Settings'&&storeSettings&&<div className={card}><div className="grid md:grid-cols-2 gap-3">
+    <label className="text-sm">Store name<input className={inp} value={storeSettings.store_name} onChange={e=>setStoreSettings({...storeSettings,store_name:e.target.value})}/></label>
+    {[['return_window_days','Return window days'],['reservation_ttl_minutes','Reservation minutes'],['near_expiry_warning_days','Near expiry warning days'],['min_sellable_shelf_life_days','Min shelf life days']].map(([k,label])=><label key={k} className="text-sm">{label}<input type="number" className={inp} value={storeSettings[k]} onChange={e=>setStoreSettings({...storeSettings,[k]:e.target.value})}/></label>)}
+    </div><b className="block mt-4">Shipping zones</b>
+    {(storeSettings.shipping_zones||[]).map((z:Any,i:number)=><div key={i} className="grid grid-cols-3 gap-2 mt-2"><input className={inp} value={z.name} onChange={e=>{const zones=[...storeSettings.shipping_zones];zones[i]={...zones[i],name:e.target.value};setStoreSettings({...storeSettings,shipping_zones:zones})}}/><input className={inp} placeholder="Charge BDT" value={z.charge_bdt} onChange={e=>{const zones=[...storeSettings.shipping_zones];zones[i]={...zones[i],charge_bdt:e.target.value};setStoreSettings({...storeSettings,shipping_zones:zones})}}/><input className={inp} placeholder="Free above BDT" value={z.free_above_bdt} onChange={e=>{const zones=[...storeSettings.shipping_zones];zones[i]={...zones[i],free_above_bdt:e.target.value};setStoreSettings({...storeSettings,shipping_zones:zones})}}/></div>)}
+    <button onClick={saveSettings} className="mt-4 bg-orange-500 text-white px-5 py-2.5 rounded-lg font-semibold">Save settings</button>
+    <p className="text-sm text-stone-500 mt-2">Secrets stay in server .env, never here.</p></div>}
+    </main></div>
 }

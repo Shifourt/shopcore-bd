@@ -1,4 +1,7 @@
 from django.db.models import Count,Sum
+from django.db.models.functions import TruncDate
+from django.utils import timezone
+from datetime import timedelta
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from rest_framework.decorators import api_view,permission_classes
@@ -36,7 +39,7 @@ def dashboard(request):
       'products':Product.objects.count(),'customers':orders.values('customer_phone').distinct().count(),
       'cod_orders':orders.filter(payment_method='COD').count(),'online_orders':orders.filter(payment_method='ONLINE').count(),
       'categories':[{'name':c.name,'products':c.product_count} for c in cats],
-      'recent_orders':[{'order_number':o.order_number,'customer_name':o.customer_name,'status':o.status,'payment_method':o.payment_method,'payment_status':o.payment_status,'total_paisa':o.total_paisa} for o in recent]})
+      'sales_series':[{'date':str((timezone.localdate()-timedelta(days=i))),'sales_paisa':Order.objects.filter(payment_status='PAID',created_at__date=timezone.localdate()-timedelta(days=i)).aggregate(v=Sum('total_paisa'))['v'] or 0,'orders':Order.objects.filter(created_at__date=timezone.localdate()-timedelta(days=i)).count()} for i in range(13,-1,-1)],'recent_orders':[{'order_number':o.order_number,'customer_name':o.customer_name,'status':o.status,'payment_method':o.payment_method,'payment_status':o.payment_status,'total_paisa':o.total_paisa} for o in recent]})
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -205,3 +208,66 @@ def inventory(request):
         if b.status in ('EXPIRED','QUARANTINED'):alert=b.status
         rows.append({'product':b.variant.product.name,'sku':b.variant.sku,'batch':b.batch_code,'on_hand':b.quantity_on_hand,'reserved':b.quantity_reserved,'available':avail,'expiry':str(b.expiry_date) if b.expiry_date else '','status':b.status,'alert':alert})
     return Response(rows)
+
+@api_view(['GET','PATCH'])
+@permission_classes([IsAuthenticated])
+def store_settings(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from core.models import Store,StoreSetting
+    from orders.models import ShippingZone
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    cfg,_=StoreSetting.objects.get_or_create(store=store)
+    if request.method=='PATCH':
+        d=request.data
+        if d.get('store_name'):store.name=d['store_name'];store.save()
+        for f in ['reservation_ttl_minutes','near_expiry_warning_days','min_sellable_shelf_life_days','return_window_days']:
+            if d.get(f) not in (None,''):setattr(cfg,f,int(d[f]))
+        cfg.save()
+        for z in d.get('shipping_zones') or []:
+            ShippingZone.objects.update_or_create(store=store,name=z['name'],defaults={'districts':z.get('districts') or [],'charge_paisa':int(round(float(z.get('charge_bdt') or 0)*100)),'free_above_paisa':int(round(float(z['free_above_bdt'])*100)) if z.get('free_above_bdt') else None,'is_active':True})
+    zones=[{'name':z.name,'districts':z.districts,'charge_bdt':z.charge_paisa/100,'free_above_bdt':z.free_above_paisa/100 if z.free_above_paisa else ''} for z in ShippingZone.objects.filter(store=store)]
+    return Response({'store_name':store.name,'timezone':cfg.timezone,'currency':cfg.currency,'reservation_ttl_minutes':cfg.reservation_ttl_minutes,'near_expiry_warning_days':cfg.near_expiry_warning_days,'min_sellable_shelf_life_days':cfg.min_sellable_shelf_life_days,'return_window_days':cfg.return_window_days,'shipping_zones':zones})
+
+@api_view(['GET','PATCH'])
+@permission_classes([IsAuthenticated])
+def integrations(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from core.models import Store
+    from marketing.models import MetaConfig
+    from payments.models import GatewayConfig
+    import os
+    store=Store.objects.filter(is_active=True).first() or Store.objects.first()
+    meta,_=MetaConfig.objects.get_or_create(store=store)
+    gw,_=GatewayConfig.objects.get_or_create(store=store,provider='SSLCOMMERZ')
+    if request.method=='PATCH':
+        d=request.data
+        if 'pixel_id' in d:meta.pixel_id=d['pixel_id'].strip()
+        if 'test_event_code' in d:meta.test_event_code=d['test_event_code'].strip()
+        if 'domain_verification' in d:meta.domain_verification=d['domain_verification'].strip()
+        if 'meta_enabled' in d:meta.is_enabled=bool(d['meta_enabled'])
+        meta.save()
+        if 'merchant_id' in d:gw.merchant_id=d['merchant_id'].strip()
+        if d.get('mode') in ('SANDBOX','LIVE'):gw.mode=d['mode']
+        if 'gateway_enabled' in d:gw.is_enabled=bool(d['gateway_enabled'])
+        gw.save()
+    return Response({'pixel_id':meta.pixel_id,'test_event_code':meta.test_event_code,'domain_verification':meta.domain_verification,'meta_enabled':meta.is_enabled,'meta_token_set':bool(os.environ.get(meta.access_token_env_var)),'merchant_id':gw.merchant_id,'mode':gw.mode,'gateway_enabled':gw.is_enabled,'gateway_secret_set':bool(os.environ.get(gw.secret_env_var)),'catalog_feed':'/api/v1/marketing/catalog.csv'})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def payments_list(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from payments.models import PaymentTransaction
+    rows=[{'tran_id':t.tran_id,'order':t.order.order_number,'provider':t.provider,'amount_paisa':t.amount_paisa,'status':t.status,'created_at':str(t.created_at)} for t in PaymentTransaction.objects.select_related('order').order_by('-created_at')[:100]]
+    return Response(rows)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def check_payment(request,tran_id):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from payments.models import PaymentTransaction
+    from payments.services import handle_sslcommerz_callback
+    t=get_object_or_404(PaymentTransaction,tran_id=tran_id)
+    if t.status=='PAID':return Response({'tran_id':t.tran_id,'status':t.status,'note':'Already paid'})
+    if not t.gateway_val_id:return Response({'tran_id':t.tran_id,'status':t.status,'note':'No validation id yet — customer may not have finished payment'})
+    handle_sslcommerz_callback({'tran_id':t.tran_id,'val_id':t.gateway_val_id},event_type='MANUAL_CHECK')
+    t.refresh_from_db();return Response({'tran_id':t.tran_id,'status':t.status})
