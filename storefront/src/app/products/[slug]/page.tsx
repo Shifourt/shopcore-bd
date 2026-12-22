@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {Suspense,useEffect,useState} from 'react';
 import {useParams} from 'next/navigation';
-import {getProduct,taka,type Product} from '@/lib/catalog';
+import {getProduct,getProducts,taka,type Product} from '@/lib/catalog';
 import {addToCart} from '@/lib/cart';
 function Detail(){
  const slug=String(useParams().slug||'');
@@ -11,17 +11,20 @@ function Detail(){
  const[qty,setQty]=useState(1);
  const[msg,setMsg]=useState('');
  const[bn,setBn]=useState(false);
- useEffect(()=>{setBn(localStorage.getItem('shopcore-lang')==='bn');getProduct(slug).then(setProduct).catch(()=>setMsg('Product not found or API offline.'))},[slug]);
+ const[img,setImg]=useState(0);
+ const[related,setRelated]=useState<Product[]>([]);
+ useEffect(()=>{setBn(localStorage.getItem('shopcore-lang')==='bn');setImg(0);setSelected(0);getProduct(slug).then(prod=>{setProduct(prod);getProducts('').then(all=>{const same=all.filter(x=>x.slug!==prod.slug&&(x.category?.name===prod.category?.name||x.kind===prod.kind));const rest=all.filter(x=>x.slug!==prod.slug&&!same.includes(x));setRelated([...same,...rest].slice(0,4))}).catch(()=>setRelated([]))}).catch(()=>setMsg('Product not found or API offline.'))},[slug]);
  if(!product)return <main className="min-h-screen bg-[#fff6ed] p-10 text-[#111827]">{msg||'Loading…'}</main>;
  const v=product.variants[selected];
  const add=(go:boolean)=>{if(!v)return;for(let i=0;i<qty;i++)addToCart({variant_id:v.id,product_name:product.name,variant_name:v.name,sku:v.sku,price_paisa:v.price_paisa,image_url:product.images[0]?.image_url||''});if(go)window.location.href='/cart';else setMsg(bn?'কার্টে যোগ হয়েছে ✓':'Added to cart ✓')};
  return <main className="min-h-screen bg-[#fff6ed] text-[#111827] pb-36 sm:pb-10">
   <div className="mx-auto max-w-6xl px-4 py-6 grid md:grid-cols-2 gap-10">
-   <div className="relative">
+   <div><div className="relative">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={product.images[0]?.image_url} alt={product.name} className="aspect-[4/5] w-full rounded-[32px] object-cover border border-orange-100"/>
+    <img src={product.images[img]?.image_url||product.images[0]?.image_url} alt={product.name} className="aspect-[4/5] w-full rounded-[32px] object-cover border border-orange-100"/>
     <span className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2 py-1 bg-white/90 rounded-lg text-[10px] font-black uppercase tracking-widest"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"/>{bn?'স্টক আছে':'In stock'}</span>
    </div>
+   {product.images.length>1&&<div className="flex gap-2 mt-3">{product.images.map((im,i)=><button key={i} onClick={()=>setImg(i)} className={`w-16 h-20 rounded-2xl overflow-hidden border-2 ${i===img?'border-orange-500':'border-orange-100'}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={im.image_url} alt="" className="h-full w-full object-cover"/></button>)}</div>}</div>
    <section>
     <Link href="/" className="text-orange-600 font-bold">← {bn?'কেনাকাটা চালিয়ে যান':'Continue shopping'}</Link>
     <p className="mt-5 text-xs font-bold uppercase tracking-widest text-stone-400">{product.category?.name}{product.brand?.name?' · '+product.brand.name:''}</p>
@@ -47,6 +50,20 @@ function Detail(){
     </div>
    </section>
   </div>
+  {related.length>0&&<section className="mx-auto max-w-6xl px-4 pb-10">
+   <h2 className="text-2xl font-extrabold tracking-tight">{bn?'আপনার পছন্দ হতে পারে':'You may also like'}</h2>
+   <div className="w-14 h-1.5 bg-orange-500 rounded-full my-4"/>
+   <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8">
+    {related.map(rp=>{const rv=rp.variants[0];return <Link key={rp.id} href={`/products/${rp.slug}`} className="group block">
+     <div className="relative aspect-[4/5] bg-white rounded-2xl overflow-hidden border border-[#111827]/5 group-hover:shadow-lg transition">
+      {/* eslint-disable-next-line @next/next/no-img-element */}<img src={rp.images[0]?.image_url} alt={rp.name} className="h-full w-full object-cover group-hover:scale-105 transition duration-700"/>
+     </div>
+     <div className="pt-3"><p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">{rp.category?.name}</p>
+      <h3 className="text-sm font-bold line-clamp-2 group-hover:text-orange-600">{rp.name}</h3>
+      {rv&&<p className="mt-1 font-black">{taka(rv.price_paisa)} {rv.compare_at_price_paisa&&<span className="text-sm font-normal text-stone-400 line-through">{taka(rv.compare_at_price_paisa)}</span>}</p>}
+     </div></Link>})}
+   </div>
+  </section>}
   <div className="sm:hidden fixed bottom-16 inset-x-0 z-20 px-3 grid grid-cols-2 gap-2">
    <button onClick={()=>add(false)} className="rounded-2xl border-2 border-[#111827] bg-white py-3.5 font-black">{bn?'কার্টে যোগ':'Add to cart'}</button>
    <button onClick={()=>add(true)} className="rounded-2xl bg-orange-500 text-white py-3.5 font-black">{bn?'এখনই কিনুন':'Buy now'}</button>

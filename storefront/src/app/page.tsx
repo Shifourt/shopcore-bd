@@ -43,6 +43,27 @@ export default function Home(){
    {['Fashion','Dresses','Cosmetics','Skincare'].map(c=><a key={c} href="/shop" className="bg-white rounded-2xl border border-orange-100 p-6 text-center font-bold shadow-sm">{c}</a>)}
   </section>
   <section id="shop" className="mx-auto max-w-6xl px-4 py-10"><h2 className="text-3xl font-extrabold mb-6">{t.products}</h2><ProductGrid/></section>
+  <section id="featured-collections" className="mx-auto max-w-6xl px-4 pb-14">
+   <h2 className="text-3xl font-extrabold mb-6">{lang==='bn'?'বিশেষ কালেকশন':'Featured collections'}</h2>
+   <div className="grid md:grid-cols-3 gap-4">
+    {[['👗',lang==='bn'?'ফ্যাশন':'Fashion',lang==='bn'?'পোশাক, প্রতিদিনের স্টাইল':'Clothing, everyday style','from-orange-400 to-rose-400'],
+      ['💄',lang==='bn'?'কসমেটিকস':'Cosmetics',lang==='bn'?'খাঁটি, মেয়াদ যাচাই করা':'Authentic, expiry checked','from-rose-400 to-pink-500'],
+      ['🧴',lang==='bn'?'স্কিনকেয়ার':'Skincare',lang==='bn'?'ত্বকের যত্ন, সঠিক পণ্য':'Skin care, right product','from-amber-400 to-orange-500']].map(([icon,name,sub,grad])=>
+     <Link key={name} href="/shop" className={`rounded-[32px] p-8 text-white bg-gradient-to-br ${grad} hover:scale-[1.02] transition`}>
+      <span className="text-4xl">{icon}</span><h3 className="text-2xl font-extrabold mt-4">{name}</h3><p className="opacity-90 mt-1">{sub}</p>
+      <span className="inline-block mt-5 bg-white text-[#111827] font-black px-4 py-2 rounded-full text-sm">{lang==='bn'?'কিনুন →':'Shop now →'}</span>
+     </Link>)}
+   </div>
+   <div className="grid md:grid-cols-3 gap-4 mt-10 text-center">
+    {[['1',lang==='bn'?'পণ্য বেছে নিন':'Pick your product',lang==='bn'?'সাইজ/রঙ সিলেক্ট করুন':'Choose size or shade'],
+      ['2',lang==='bn'?'অর্ডার করুন':'Place order',lang==='bn'?'ক্যাশ অন ডেলিভারি বা অনলাইন':'COD or pay online'],
+      ['3',lang==='bn'?'পেয়ে টাকা দিন':'Pay at your door',lang==='bn'?'২৪-৪৮ ঘণ্টায় ডেলিভারি':'Delivered in 24-48 hours']].map(([n,title,sub])=>
+     <div key={n} className="bg-white rounded-3xl border border-orange-100 p-6">
+      <span className="inline-flex w-10 h-10 items-center justify-center rounded-full bg-orange-500 text-white font-black">{n}</span>
+      <h3 className="font-extrabold mt-3">{title}</h3><p className="text-sm text-stone-500 mt-1">{sub}</p>
+     </div>)}
+   </div>
+  </section>
   <section id="trust" className="mx-auto max-w-6xl px-4 pb-14 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
    {t.trust.map(([a,b])=><div key={a} className="bg-white rounded-2xl border border-orange-100 p-5"><b>{a}</b><p className="text-sm text-stone-500 mt-1">{b}</p></div>)}
   </section>
