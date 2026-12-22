@@ -251,3 +251,23 @@ def integrations(request):
         if 'gateway_enabled' in d:gw.is_enabled=bool(d['gateway_enabled'])
         gw.save()
     return Response({'pixel_id':meta.pixel_id,'test_event_code':meta.test_event_code,'domain_verification':meta.domain_verification,'meta_enabled':meta.is_enabled,'meta_token_set':bool(os.environ.get(meta.access_token_env_var)),'merchant_id':gw.merchant_id,'mode':gw.mode,'gateway_enabled':gw.is_enabled,'gateway_secret_set':bool(os.environ.get(gw.secret_env_var)),'catalog_feed':'/api/v1/marketing/catalog.csv'})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def payments_list(request):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from payments.models import PaymentTransaction
+    rows=[{'tran_id':t.tran_id,'order':t.order.order_number,'provider':t.provider,'amount_paisa':t.amount_paisa,'status':t.status,'created_at':str(t.created_at)} for t in PaymentTransaction.objects.select_related('order').order_by('-created_at')[:100]]
+    return Response(rows)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def check_payment(request,tran_id):
+    if not staff(request):return Response({'detail':'Staff only'},status=403)
+    from payments.models import PaymentTransaction
+    from payments.services import handle_sslcommerz_callback
+    t=get_object_or_404(PaymentTransaction,tran_id=tran_id)
+    if t.status=='PAID':return Response({'tran_id':t.tran_id,'status':t.status,'note':'Already paid'})
+    if not t.gateway_val_id:return Response({'tran_id':t.tran_id,'status':t.status,'note':'No validation id yet — customer may not have finished payment'})
+    handle_sslcommerz_callback({'tran_id':t.tran_id,'val_id':t.gateway_val_id},event_type='MANUAL_CHECK')
+    t.refresh_from_db();return Response({'tran_id':t.tran_id,'status':t.status})
